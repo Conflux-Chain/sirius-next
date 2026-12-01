@@ -1,5 +1,6 @@
 import { useCallback, useMemo, useState } from 'react';
-import { DecodedFunctionData } from './useDecodeFunctionData';
+import type { DecodedFunctionData } from './useDecodeFunctionData';
+import { isFunctionCalldata } from '../isFunctionCalldata';
 
 export type DataType =
   | 'original'
@@ -36,8 +37,7 @@ export const useDecodedDataType = ({
     // support utf8 decode if to is not empty and is not contract created
     typeList.push('utf8');
     type = 'utf8';
-    const isDataEmpty = !input || input === '0x';
-    if (isDataEmpty) {
+    if (!isFunctionCalldata(input)) {
       return {
         typeList,
         type,
@@ -63,7 +63,10 @@ export const useDecodedDataType = ({
       tip,
     };
   }, [to, isContractCreated, input, decodedData]);
-  const dataType = selectedType || defaultDataType;
+  const dataType =
+    selectedType && dataTypeList.includes(selectedType)
+      ? selectedType
+      : defaultDataType;
   return {
     tip,
     dataType,

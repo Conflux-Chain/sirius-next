@@ -9,6 +9,7 @@ import { useContractDetail } from './useContractDetail';
 import { formatABI } from '..';
 import { useMethodAbi } from './useMethodAbi';
 import { Hex } from '../types';
+import { isFunctionCalldata } from '../isFunctionCalldata';
 
 const fields = ['abi' as const];
 
@@ -128,8 +129,8 @@ export const useDecodeFunctionData = ({
   withOutput?: boolean;
 }): [DecodedFunctionData, boolean] => {
   const hasOuterAbi = outerAbi && outerAbi.length > 0;
-  const isDataEmpty = !input || input === '0x';
-  const needContractAbi = !hasOuterAbi && !isDataEmpty;
+  const isValidInput = isFunctionCalldata(input);
+  const needContractAbi = !hasOuterAbi && isValidInput;
   const { data: contractData, isLoading: contractLoading } = useContractDetail(
     to,
     fields,
@@ -140,6 +141,7 @@ export const useDecodeFunctionData = ({
   const { data: implementationData, isLoading: implementationLoading } =
     useContractDetail(implementation, fields, needContractAbi);
   const decodedByOuterAbi = useMemo(() => {
+    if (!isValidInput) return null;
     return decodeFunctionDataByAbi({
       abi: outerAbi,
       input,
@@ -148,9 +150,9 @@ export const useDecodeFunctionData = ({
       success,
       withOutput,
     });
-  }, [input, output, outerAbi, success, space, withOutput]);
+  }, [isValidInput, input, output, outerAbi, success, space, withOutput]);
   const decodedByContractAbi = useMemo(() => {
-    if (!contractData?.abi) return null;
+    if (!isValidInput || !contractData?.abi) return null;
     return decodeFunctionDataByAbi({
       abi: contractData.abi as string,
       input,
@@ -159,9 +161,17 @@ export const useDecodeFunctionData = ({
       success,
       withOutput,
     });
-  }, [input, output, contractData?.abi, success, space, withOutput]);
+  }, [
+    isValidInput,
+    input,
+    output,
+    contractData?.abi,
+    success,
+    space,
+    withOutput,
+  ]);
   const decodedByImplementationAbi = useMemo(() => {
-    if (!implementationData?.abi) return null;
+    if (!isValidInput || !implementationData?.abi) return null;
     return decodeFunctionDataByAbi({
       abi: implementationData.abi as string,
       input,
@@ -170,7 +180,15 @@ export const useDecodeFunctionData = ({
       success,
       withOutput,
     });
-  }, [input, output, implementationData?.abi, success, space, withOutput]);
+  }, [
+    isValidInput,
+    input,
+    output,
+    implementationData?.abi,
+    success,
+    space,
+    withOutput,
+  ]);
   const needMethodAbi =
     supportMethodAbi &&
     needContractAbi &&
@@ -186,7 +204,7 @@ export const useDecodeFunctionData = ({
   );
   const decodedByMethodAbi = useMemo(() => {
     // decode tx data with function abi only if there is only one function
-    if (!methodAbi || methodAbi.list.length !== 1) return null;
+    if (!isValidInput || !methodAbi || methodAbi.list.length !== 1) return null;
     try {
       // e.g. transfer(address,uint256)
       const fullName = methodAbi.list[0]!.fullName;
@@ -210,10 +228,10 @@ export const useDecodeFunctionData = ({
         failed: true,
       };
     }
-  }, [input, output, methodAbi, success, space, withOutput]);
+  }, [isValidInput, input, output, methodAbi, success, space, withOutput]);
 
   return useMemo(() => {
-    if (!input) return [{}, false];
+    if (!isValidInput) return [{}, false];
     if (decodedByOuterAbi && !decodedByOuterAbi.failed)
       return [decodedByOuterAbi, false];
     if (decodedByImplementationAbi && !decodedByImplementationAbi.failed)
@@ -240,7 +258,7 @@ export const useDecodeFunctionData = ({
       false,
     ];
   }, [
-    input,
+    isValidInput,
     decodedByOuterAbi,
     decodedByContractAbi,
     decodedByImplementationAbi,
