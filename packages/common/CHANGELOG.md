@@ -1,5 +1,11 @@
 # @cfxjs/sirius-next-common
 
+## 0.8.1
+
+### Patch Changes
+
+- 1112ae5: Skip ABI requests and decoding for malformed function calldata, including inputs shorter than a four-byte selector. Share validation with useDecodedDataType to hide unavailable decoding views and ABI hints, and fall back when a selected view is no longer available.
+
 ## 0.8.0
 
 ### Minor Changes
