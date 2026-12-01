@@ -118,6 +118,18 @@ IPFS、表格/Trace hooks 和 calldata codec 等。这说明该包有发布与�
   loading/error 优先级；`useSimulateTrace` 的嵌套调用、Proxy/BeaconProxy、合约
   创建、revert/fail、ABI 解析失败和 gas 估算失败。
 
+`useDecodeFunctionData` 在请求 ABI 和尝试各来源解码前校验输入：必须有 `0x`
+前缀、至少 4 字节 selector，且全部内容为完整的十六进制字节。空输入和不满足
+格式要求的输入（如 `0xa905`）返回 `[{}, false]`，即使已有缓存 ABI 或旧的
+loading 状态也不解码、不发起 ABI 请求。仅 selector 的无参调用和完整的尾随
+字节允许进入解码器；参数是否符合 ABI 仍由解码器判断。相邻测试覆盖 Core/EVM
+及合法、非法输入间的切换。
+
+`useDecodedDataType` 与 `useDecodeFunctionData` 共用 `isFunctionCalldata` 校验。
+不满足格式要求的输入只保留原始数据和 UTF-8 展示，不提供通用/ABI 解码选项或
+ABI 提示；即使传入旧的解码结果也不启用这些选项。输入变化后，已选类型若不再
+可用则回退到当前默认类型。
+
 当前明确不测试日志索引：接口尚不支持真实 log index，不能把遍历序号当作已完成
 的协议能力。
 
