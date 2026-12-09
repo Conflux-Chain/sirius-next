@@ -1763,7 +1763,8 @@
       },
       "getRawTxJson": "获取原始交易JSON",
       "bundleTx": "一个包含一笔或多笔账户抽象交易的捆绑包。",
-      "aaTx": "账户抽象交易也称为用户操作。"
+      "aaTx": "账户抽象交易也称为用户操作。",
+      "signatureType": "签名类型"
     },
     "address": {
       "balance": "该地址的资产余额。",

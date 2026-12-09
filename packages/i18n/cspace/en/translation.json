@@ -1968,7 +1968,8 @@
         "1": "Access list transaction: Transactions with type 0x1 are transactions introduced in CIP-2930. They contain, along with the legacy parameters, an accessList parameter, which specifies an array of addresses and storage keys that the transaction plans to access .",
         "2": "CIP-1559 transaction: Transactions with type 0x2 are transactions introduced in CIP-1559. They use an in-protocol dynamically changing base fee per gas at each pivot block, the base fee per gas is adjusted to address network congestion as measured by a gas target."
       },
-      "getRawTxJson": "Get raw Tx JSON"
+      "getRawTxJson": "Get raw Tx JSON",
+      "signatureType": "signature type"
     },
     "address": {
       "balance": "The amount of assets which belong to the address.",

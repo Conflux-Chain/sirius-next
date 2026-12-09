@@ -62,3 +62,10 @@ export const COMMON_ERROR_OUTPUT_PREFIX = '0x08c379a0';
 export const COMMON_PANIC_OUTPUT_PREFIX = '0x4e487b71';
 
 export const ZERO_ADDRESS_HEX = '0x0000000000000000000000000000000000000000';
+
+export const SIGNATURE_TYPE_MAP = {
+  '0x1': 'ML-DSA-44 (Dilithium)',
+  '0x2': 'FN-DSA-512 (Falcon-512)',
+  '0x3': 'SLH-DSA-SHA2-128s (SPHINCS+)',
+  '0x4': 'LMS (Leighton-Micali)',
+};

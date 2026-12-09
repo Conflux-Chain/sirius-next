@@ -1774,7 +1774,8 @@
       },
       "getRawTxJson": "Get raw Tx JSON",
       "bundleTx": "A bundle of one or more Account Abstraction transactions.",
-      "aaTx": "Account Abstraction Transaction also known as User Operation."
+      "aaTx": "Account Abstraction Transaction also known as User Operation.",
+      "signatureType": "signature type"
     },
     "address": {
       "balance": "The amount of assets which belong to the address.",
