@@ -1,5 +1,12 @@
 # @cfxjs/sirius-next-common
 
+## 0.9.1
+
+### Patch Changes
+
+- 7d8bdea: Remove the unused copyfiles dependency and update the ESLint cache path to
+  avoid the vulnerable glob transitive dependency.
+
 ## 0.9.0
 
 ### Minor Changes
