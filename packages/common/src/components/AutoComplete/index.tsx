@@ -10,11 +10,12 @@ export interface AutoCompleteOption {
 export interface AutoCompleteProps
   extends Omit<
     React.InputHTMLAttributes<HTMLInputElement>,
-    'value' | 'onChange' | 'onSelect' | 'prefix'
+    'value' | 'onChange' | 'prefix'
   > {
   value?: string;
   onChange?: (value: string) => void;
-  onSelect?: (value: string) => void;
+  onOptionSelect?: (value: string) => void;
+  filterOption?: (option: AutoCompleteOption, text: string) => boolean;
   options: AutoCompleteOption[];
   allowClear?: boolean;
   clearLabel?: string;
@@ -29,8 +30,9 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
       value,
       defaultValue,
       onChange,
-      onSelect,
-      options,
+      onOptionSelect,
+      options: allOptions,
+      filterOption,
       allowClear,
       clearLabel = 'Clear',
       disabled,
@@ -55,11 +57,32 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
     React.useImperativeHandle(ref, () => input.current!, []);
     const listId = useId();
     const text = value ?? draft;
+    const options = filterOption
+      ? allOptions.filter(option => filterOption(option, text))
+      : allOptions;
+    const invalid = inputProps['aria-invalid'];
     const editable = !disabled && !readOnly;
     const expanded = open && editable && options.length > 0;
     const active = options.findIndex(option => option.value === activeValue);
     const activeOption = expanded ? options[active] : undefined;
     const activeId = activeOption ? `${listId}-${active}` : undefined;
+
+    useEffect(() => {
+      const form = input.current?.form;
+      if (!form || value !== undefined) return;
+
+      function reset(event: Event) {
+        // Wait for form handlers that may cancel the reset.
+        queueMicrotask(() => {
+          if (event.defaultPrevented) return;
+          setDraft(String(defaultValue ?? ''));
+          toggle(false);
+        });
+      }
+
+      form.addEventListener('reset', reset);
+      return () => form.removeEventListener('reset', reset);
+    }, [value, defaultValue, inputProps.form]);
 
     useEffect(() => {
       if (activeId) {
@@ -82,7 +105,7 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
 
     function select(next: string) {
       change(next, false);
-      onSelect?.(next);
+      onOptionSelect?.(next);
     }
 
     function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
@@ -97,13 +120,12 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
 
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
         event.preventDefault();
-        const down = event.key === 'ArrowDown';
-        const last = options.length - 1;
-        const next = down
-          ? (active + 1) % options.length
-          : active <= 0
-            ? last
-            : active - 1;
+        let next = options.length - 1;
+        if (event.key === 'ArrowDown') {
+          next = (active + 1) % options.length;
+        } else if (active > 0) {
+          next = active - 1;
+        }
         setOpen(true);
         setActiveValue(options[next]?.value);
       } else if (event.key === 'Enter' && activeOption) {
@@ -124,7 +146,7 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
               'inline-flex w-full min-w-0 items-center border-solid border-1 border-#d9d9d9 bg-#fff rounded-2px px-11px py-4px',
               'focus-within:border-blue-dark hover:border-blue-dark',
               disabled && 'opacity-50',
-              inputProps['aria-invalid'] && 'border-red-normal',
+              invalid && invalid !== 'false' && 'border-red-normal',
               className,
             )}
           >
@@ -204,7 +226,9 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
                 key={option.value}
                 id={`${listId}-${index}`}
                 role="option"
-                aria-selected={option.value === text}
+                aria-selected={
+                  activeOption ? index === active : option.value === text
+                }
                 className={clsx(
                   'cursor-pointer px-11px py-6px whitespace-normal [overflow-wrap:anywhere] hover:bg-blue-04',
                   index === active && 'bg-blue-08',

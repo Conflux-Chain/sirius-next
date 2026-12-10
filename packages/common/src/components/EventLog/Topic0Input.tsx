@@ -2,28 +2,25 @@ import { useTranslation } from 'react-i18next';
 import { AutoComplete, AutoCompleteProps } from '../AutoComplete';
 import type { TopicOption } from './topicOptions';
 
-interface Topic0InputProps extends Omit<AutoCompleteProps, 'options'> {
+interface Topic0InputProps
+  extends Omit<AutoCompleteProps, 'options' | 'filterOption'> {
   options?: TopicOption[];
 }
 
-export function Topic0Input({
-  options = [],
-  value = '',
-  ...props
-}: Topic0InputProps) {
+export function Topic0Input({ options = [], ...props }: Topic0InputProps) {
   const { t } = useTranslation();
-  const query = value.toLowerCase();
-  const matches = options.filter(
-    option =>
-      option.label.toLowerCase().includes(query) ||
-      option.value.startsWith(query),
-  );
 
   return (
     <AutoComplete
       {...props}
-      value={value}
-      options={matches}
+      options={options}
+      filterOption={(option, text) => {
+        const query = text.toLowerCase();
+        return (
+          String(option.label).toLowerCase().includes(query) ||
+          option.value.startsWith(query)
+        );
+      }}
       placeholder={options.length ? t('eventLogs.topic0Placeholder') : '0x...'}
       allowClear
       clearLabel={t('eventLogs.clearTopic0')}

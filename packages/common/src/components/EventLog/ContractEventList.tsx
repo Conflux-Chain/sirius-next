@@ -51,7 +51,7 @@ export function ContractEventList<Log>({
     setCursor,
   } = useEventLogScan<Log>(space, address, query, request);
   const { data: implementContractInfo, isLoading: isImplementationLoading } =
-    useContractDetail(contractInfo?.implementation?.address);
+    useContractDetail(contractInfo?.implementation?.address, ['abi']);
 
   const topicOptions = useMemo(
     () => getTopicOptions(implementContractInfo?.abi, contractInfo?.abi),
