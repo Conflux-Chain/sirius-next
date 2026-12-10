@@ -15,6 +15,9 @@ export function Topic0Input({ options = [], ...props }: Topic0InputProps) {
 
   return (
     <AutoComplete
+      placeholder={options.length ? t('eventLogs.topic0Placeholder') : '0x...'}
+      allowClear
+      clearLabel={t('eventLogs.clearTopic0')}
       {...props}
       options={options}
       filterOption={(option, text) => {
@@ -24,9 +27,6 @@ export function Topic0Input({ options = [], ...props }: Topic0InputProps) {
           option.value.startsWith(query)
         );
       }}
-      placeholder={options.length ? t('eventLogs.topic0Placeholder') : '0x...'}
-      allowClear
-      clearLabel={t('eventLogs.clearTopic0')}
       preventEnterSubmit
     />
   );

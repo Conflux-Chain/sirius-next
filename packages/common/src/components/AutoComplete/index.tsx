@@ -23,6 +23,19 @@ export interface AutoCompleteProps
   prefix?: React.ReactNode;
   optionsClassName?: string;
   popoverClassName?: string;
+  portalContainer?: HTMLElement | null;
+}
+
+function scrollToOption(node: HTMLDivElement | null) {
+  node?.scrollIntoView?.({ block: 'nearest' });
+}
+
+function isFieldSurface(event: React.MouseEvent<HTMLDivElement>) {
+  if (event.defaultPrevented || event.button !== 0) return false;
+  const control = (event.target as Element).closest(
+    'input, button, a[href], select, textarea, label, summary, [tabindex], [contenteditable], [role="button"], [role="link"]',
+  );
+  return !event.currentTarget.contains(control);
 }
 
 export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
@@ -43,6 +56,7 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
       className,
       optionsClassName,
       popoverClassName,
+      portalContainer,
       onFocus,
       onClick,
       onBlur,
@@ -73,26 +87,24 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
       const form = input.current?.form;
       if (!form || value !== undefined) return;
 
+      const pending = new Set<number>();
       function reset(event: Event) {
-        // Wait for form handlers that may cancel the reset.
-        queueMicrotask(() => {
+        // React's delegated reset handler can still cancel after a microtask.
+        const timer = window.setTimeout(() => {
+          pending.delete(timer);
           if (event.defaultPrevented) return;
           setDraft(String(defaultValue ?? ''));
           toggle(false);
-        });
+        }, 0);
+        pending.add(timer);
       }
 
       form.addEventListener('reset', reset);
-      return () => form.removeEventListener('reset', reset);
+      return () => {
+        form.removeEventListener('reset', reset);
+        pending.forEach(timer => window.clearTimeout(timer));
+      };
     }, [value, defaultValue, inputProps.form]);
-
-    useEffect(() => {
-      if (activeId) {
-        document
-          .getElementById(activeId)
-          ?.scrollIntoView?.({ block: 'nearest' });
-      }
-    }, [activeId]);
 
     function toggle(next: boolean) {
       setOpen(next);
@@ -154,6 +166,14 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
         <Popover.Anchor asChild>
           <div
             ref={anchor}
+            onMouseDown={event => {
+              if (isFieldSurface(event)) event.preventDefault();
+            }}
+            onClick={event => {
+              if (disabled || !isFieldSurface(event)) return;
+              input.current?.focus();
+              toggle(true);
+            }}
             className={clsx(
               'inline-flex w-full min-w-0 items-center border-solid border-1 border-#d9d9d9 bg-#fff rounded-2px px-11px py-4px',
               'focus-within:border-blue-dark hover:border-blue-dark',
@@ -207,7 +227,7 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
             )}
           </div>
         </Popover.Anchor>
-        <Popover.Portal>
+        <Popover.Portal container={portalContainer}>
           <Popover.Content
             id={listId}
             role="listbox"
@@ -236,6 +256,7 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
             {options.map((option, index) => (
               <div
                 key={option.value}
+                ref={index === active ? scrollToOption : undefined}
                 id={`${listId}-${index}`}
                 role="option"
                 aria-selected={

@@ -1,4 +1,10 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from '@testing-library/react';
 import { afterEach, beforeEach, expect, test, vi } from 'vitest';
 import { Topic0Input } from '../EventLog/Topic0Input';
 import { AutoComplete } from './index';
@@ -86,10 +92,93 @@ test('uncontrolled Topic0 filters, selects, clears and resets with its owning fo
   fireEvent.click(screen.getByRole('button'));
   expect(input.value).toBe('');
   expect(screen.getAllByRole('option')).toHaveLength(2);
-  await act(async () => input.form!.reset());
-  expect(input.value).toBe('app');
+  input.form!.reset();
+  await waitFor(() => expect(input.value).toBe('app'));
   expect(screen.queryByRole('listbox')).toBeNull();
   expect(onChange).toHaveBeenCalledTimes(3);
+});
+
+test('a canceled form reset keeps the draft and highlighted option', async () => {
+  render(
+    <form onReset={event => event.preventDefault()}>
+      <AutoComplete options={options} />
+      <button type="reset">Reset</button>
+    </form>,
+  );
+  const input = screen.getByRole<HTMLInputElement>('combobox');
+  fireEvent.change(input, { target: { value: 'draft' } });
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  fireEvent.click(screen.getByText('Reset'));
+  await act(async () => {
+    await new Promise(resolve => setTimeout(resolve, 0));
+  });
+  expect(input.value).toBe('draft');
+  expect(screen.getByRole('option', { selected: true }).textContent).toBe(
+    'Approval(address)',
+  );
+});
+
+test('Topic0 respects caller placeholder, clear label and clear visibility', () => {
+  const { rerender } = render(
+    <Topic0Input value="abc" placeholder="Hash" clearLabel="Remove" />,
+  );
+  expect(screen.getByPlaceholderText('Hash')).toBeTruthy();
+  expect(screen.getByRole('button', { name: 'Remove' })).toBeTruthy();
+  rerender(<Topic0Input value="abc" allowClear={false} />);
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+test('field padding and passive prefix focus the input but prefix controls stay interactive', () => {
+  const onClick = vi.fn();
+  render(
+    <AutoComplete
+      options={options}
+      prefix={
+        <>
+          <span>Hash</span>
+          <button type="button" onClick={onClick}>
+            Help
+          </button>
+        </>
+      }
+    />,
+  );
+  const input = screen.getByRole('combobox');
+  const help = screen.getByText('Help');
+  fireEvent.mouseDown(help);
+  fireEvent.click(help);
+  expect(onClick).toHaveBeenCalledOnce();
+  expect(document.activeElement).not.toBe(input);
+  const field = input.parentElement!;
+  fireEvent.mouseDown(field);
+  fireEvent.click(field);
+  expect(document.activeElement).toBe(input);
+  fireEvent.keyDown(input, { key: 'Escape' });
+  fireEvent.mouseDown(screen.getByText('Hash'));
+  fireEvent.click(screen.getByText('Hash'));
+  expect(screen.getByRole('listbox')).toBeTruthy();
+});
+
+test('ArrowUp scrolls the last option when reopening inside a custom overlay', () => {
+  const overlay = document.createElement('div');
+  document.body.append(overlay);
+  const scroll = vi.fn();
+  const original = HTMLElement.prototype.scrollIntoView;
+  HTMLElement.prototype.scrollIntoView = scroll;
+  try {
+    render(<AutoComplete options={options} portalContainer={overlay} />);
+    const input = screen.getByRole('combobox');
+    act(() => input.focus());
+    fireEvent.keyDown(input, { key: 'Escape' });
+    fireEvent.keyDown(input, { key: 'ArrowUp' });
+    const last = screen.getByRole('option', { selected: true });
+    expect(overlay.contains(last)).toBe(true);
+    expect(scroll.mock.contexts.at(-1)).toBe(last);
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+  } finally {
+    HTMLElement.prototype.scrollIntoView = original;
+    overlay.remove();
+  }
 });
 
 test('respects canceled Enter and leaves modified arrows to the input', () => {

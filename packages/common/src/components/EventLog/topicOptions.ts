@@ -6,7 +6,7 @@ export interface TopicOption {
 }
 
 export function getTopicOptions(...abis: unknown[]): TopicOption[] {
-  const signatures = new Set<string>();
+  const options = new Map<string, TopicOption>();
   for (const abi of abis) {
     let entries: unknown;
     try {
@@ -24,14 +24,15 @@ export function getTopicOptions(...abis: unknown[]): TopicOption[] {
         continue;
       }
       try {
-        signatures.add(utils.EventFragment.from(entry).format());
+        const label = utils.EventFragment.from(entry).format();
+        if (!options.has(label)) {
+          options.set(label, { label, value: utils.id(label) });
+        }
       } catch {
         // A malformed fragment should not hide the remaining events.
         continue;
       }
     }
   }
-  return [...signatures]
-    .sort()
-    .map(label => ({ label, value: utils.id(label) }));
+  return [...options.keys()].sort().map(label => options.get(label)!);
 }

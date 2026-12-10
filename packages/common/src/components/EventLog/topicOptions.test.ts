@@ -31,6 +31,7 @@ test('merges event overloads and hashes canonical tuple array signatures', () =>
       [
         null,
         { ...transfer, inputs: [null] },
+        { ...transfer, inputs: [{ type: '\ud800' }] },
         transfer,
         { type: 'function' },
         tuple,
