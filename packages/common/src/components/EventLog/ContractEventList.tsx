@@ -1,6 +1,7 @@
 import { useMemo } from 'react';
 import qs from 'query-string';
 import { Table } from '../Table';
+import { getTopicOptions, TopicOption } from './topicOptions';
 import { useLocation } from 'react-router-dom';
 import { useEventLogScan } from '../../utils/hooks/useEventLogScan';
 import { useContractDetail } from '../../utils/hooks/useContractDetail';
@@ -12,7 +13,7 @@ import { Space } from '../../utils/types';
 
 interface Props<Log> {
   space: Space;
-  title: (valid: boolean) => React.ReactNode;
+  title: (valid: boolean, topicOptions: TopicOption[]) => React.ReactNode;
   address: string;
   contractInfo?: any;
   columns: (
@@ -50,7 +51,12 @@ export function ContractEventList<Log>({
     setCursor,
   } = useEventLogScan<Log>(space, address, query, request);
   const { data: implementContractInfo, isLoading: isImplementationLoading } =
-    useContractDetail(contractInfo?.implementation?.address);
+    useContractDetail(contractInfo?.implementation?.address, ['abi']);
+
+  const topicOptions = useMemo(
+    () => getTopicOptions(implementContractInfo?.abi, contractInfo?.abi),
+    [implementContractInfo?.abi, contractInfo?.abi],
+  );
 
   const isLoading = isLogsLoading || isImplementationLoading;
   const dataSource = data?.logs ?? [];
@@ -70,7 +76,7 @@ export function ContractEventList<Log>({
         columns={columns(contractInfo, implementContractInfo)}
         rowKey={(record: any) => `${record.transactionHash}-${record.logIndex}`}
         loading={isLogsLoading || isImplementationLoading}
-        title={() => title(valid)}
+        title={() => title(valid, topicOptions)}
         emptyText={<Empty show={true} />}
         // TODO
         // bordered

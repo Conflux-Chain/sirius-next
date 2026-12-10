@@ -2158,6 +2158,8 @@
   "eventLogs": {
     "events": "Events",
     "logs": "Logs",
+    "topic0Placeholder": "Search events or enter Topic0",
+    "clearTopic0": "Clear Topic0",
     "logTips": "Use event logs to track and audit contract activity."
   }
 }

@@ -57,6 +57,7 @@ export default defineConfig({
     'split-on-first',
     /^core-js-pure(?:\/|$)/,
     '@cfx-kit/ui-components',
+    '@radix-ui/react-popover',
     '@radix-ui/react-select',
     '@radix-ui/react-radio-group',
     '@rc-component/table',

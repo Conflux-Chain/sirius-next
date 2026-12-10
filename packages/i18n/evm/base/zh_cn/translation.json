@@ -2145,6 +2145,8 @@
   "eventLogs": {
     "events": "事件",
     "logs": "日志",
+    "topic0Placeholder": "搜索事件或输入 Topic0",
+    "clearTopic0": "清空 Topic0",
     "logTips": "事件日志可用于追踪和审计合约活动。"
   }
 }
