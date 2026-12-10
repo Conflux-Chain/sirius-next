@@ -1,5 +1,11 @@
 # @cfxjs/sirius-next-common
 
+## 0.9.0
+
+### Minor Changes
+
+- d576b41: Add a Radix-based AutoComplete and localized Topic0 event search for Core and eSpace contract logs. Users can select an ABI signature or enter a hash manually before submitting the search.
+
 ## 0.8.1
 
 ### Patch Changes
