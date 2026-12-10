@@ -33,6 +33,7 @@
     },
     "overrides": {
       "tsup@8.5.1>esbuild": "0.28.2",
+      "file-entry-cache@6.0.1>flat-cache": "4.0.1",
       "ws@>=8.0.0 <8.23.0": "8.23.0",
       "styled-jsx@3.4.7>loader-utils": "1.4.2"
     }
