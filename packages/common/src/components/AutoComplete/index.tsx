@@ -17,6 +17,7 @@ export interface AutoCompleteProps
   onOptionSelect?: (value: string) => void;
   filterOption?: (option: AutoCompleteOption, text: string) => boolean;
   options: AutoCompleteOption[];
+  preventEnterSubmit?: boolean;
   allowClear?: boolean;
   clearLabel?: string;
   prefix?: React.ReactNode;
@@ -32,6 +33,7 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
       onChange,
       onOptionSelect,
       options: allOptions,
+      preventEnterSubmit,
       filterOption,
       allowClear,
       clearLabel = 'Clear',
@@ -111,14 +113,24 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
     function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
       onKeyDown?.(event);
       if (
+        event.defaultPrevented ||
         !editable ||
         event.nativeEvent.isComposing ||
-        event.keyCode === 229 ||
-        !options.length
-      )
+        event.keyCode === 229
+      ) {
         return;
+      }
 
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        if (
+          !options.length ||
+          event.shiftKey ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.altKey
+        ) {
+          return;
+        }
         event.preventDefault();
         let next = options.length - 1;
         if (event.key === 'ArrowDown') {
@@ -128,9 +140,9 @@ export const AutoComplete = forwardRef<HTMLInputElement, AutoCompleteProps>(
         }
         setOpen(true);
         setActiveValue(options[next]?.value);
-      } else if (event.key === 'Enter' && activeOption) {
-        event.preventDefault();
-        select(activeOption.value);
+      } else if (event.key === 'Enter') {
+        if (activeOption || preventEnterSubmit) event.preventDefault();
+        if (activeOption) select(activeOption.value);
       } else if (event.key === 'Escape' && expanded) {
         event.preventDefault();
         toggle(false);

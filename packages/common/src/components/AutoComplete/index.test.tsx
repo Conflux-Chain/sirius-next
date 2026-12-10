@@ -92,6 +92,46 @@ test('uncontrolled Topic0 filters, selects, clears and resets with its owning fo
   expect(onChange).toHaveBeenCalledTimes(3);
 });
 
+test('respects canceled Enter and leaves modified arrows to the input', () => {
+  const onChange = vi.fn();
+  render(
+    <AutoComplete
+      options={options}
+      onChange={onChange}
+      onKeyDown={event => {
+        if (event.key === 'Enter') event.preventDefault();
+      }}
+    />,
+  );
+  const input = screen.getByRole('combobox');
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  const active = input.getAttribute('aria-activedescendant');
+  expect(active).toBeTruthy();
+  for (const modifiers of [
+    { shiftKey: true, metaKey: true },
+    { ctrlKey: true },
+    { altKey: true },
+  ]) {
+    expect(fireEvent.keyDown(input, { key: 'ArrowUp', ...modifiers })).toBe(
+      true,
+    );
+  }
+  fireEvent.keyDown(input, { key: 'Enter' });
+  expect(onChange).not.toHaveBeenCalled();
+  expect(input.getAttribute('aria-activedescendant')).toBe(active);
+});
+
+test('Topic0 Enter confirms a highlight and prevents implicit submission', () => {
+  render(<Topic0Input options={options} />);
+  const input = screen.getByRole<HTMLInputElement>('combobox');
+  fireEvent.keyDown(input, { key: 'ArrowDown' });
+  expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
+  expect(input.value).toBe('0x11');
+  fireEvent.change(input, { target: { value: '0xff' } });
+  expect(fireEvent.keyDown(input, { key: 'Enter' })).toBe(false);
+  expect(input.value).toBe('0xff');
+});
+
 test('controlled input respects valid ARIA values and caller updates', () => {
   const { rerender } = render(
     <AutoComplete value="first" options={options} aria-invalid="false" />,

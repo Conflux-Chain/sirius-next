@@ -3,7 +3,10 @@ import { AutoComplete, AutoCompleteProps } from '../AutoComplete';
 import type { TopicOption } from './topicOptions';
 
 interface Topic0InputProps
-  extends Omit<AutoCompleteProps, 'options' | 'filterOption'> {
+  extends Omit<
+    AutoCompleteProps,
+    'options' | 'filterOption' | 'preventEnterSubmit'
+  > {
   options?: TopicOption[];
 }
 
@@ -24,17 +27,7 @@ export function Topic0Input({ options = [], ...props }: Topic0InputProps) {
       placeholder={options.length ? t('eventLogs.topic0Placeholder') : '0x...'}
       allowClear
       clearLabel={t('eventLogs.clearTopic0')}
-      onKeyDown={event => {
-        props.onKeyDown?.(event);
-        // Only the Search button submits the filter, even with no matches.
-        if (
-          event.key === 'Enter' &&
-          !event.nativeEvent.isComposing &&
-          event.keyCode !== 229
-        ) {
-          event.preventDefault();
-        }
-      }}
+      preventEnterSubmit
     />
   );
 }
