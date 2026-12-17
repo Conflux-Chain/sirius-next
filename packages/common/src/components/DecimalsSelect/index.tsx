@@ -25,11 +25,6 @@ const CustomOption: React.FC<{
     <div className="w-full flex items-center gap-10px">
       {mode === 'pow' && '10^'}
       <input
-        style={{ visibility: 'hidden' }}
-        className="w-0 h-0 absolute"
-        autoFocus
-      />
-      <input
         className={clsx(
           'w-0 flex-1 outline-none rounded-3px border-1px border-solid focus:border-#1E3DE4',
         )}
@@ -83,6 +78,7 @@ export const DecimalsSelect = ({
   };
   return (
     <Popover
+      autoFocus={false}
       content={
         <div className="flex flex-col gap-8px w-76px">
           {options.map(option => (
