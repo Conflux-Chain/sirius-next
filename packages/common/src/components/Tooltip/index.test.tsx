@@ -83,6 +83,177 @@ describe('Tooltip', () => {
     expect(screen.queryByRole('tooltip')).toBeNull();
   });
 
+  test.each([true, false])(
+    'closes after focus leaves the trigger and content (portalled=%s)',
+    async portalled => {
+      vi.useFakeTimers();
+      render(
+        <>
+          <Tooltip
+            portalled={portalled}
+            title={
+              <>
+                <a href="#details">Details</a>
+                <button>Action</button>
+              </>
+            }
+          >
+            <button>More</button>
+          </Tooltip>
+          <button>Outside</button>
+        </>,
+      );
+      const trigger = screen.getByText('More');
+      act(() => trigger.focus());
+      const link = screen.getByRole('link');
+      const action = screen.getByText('Action');
+      const outside = screen.getByText('Outside');
+      for (const target of [link, action, trigger, link]) {
+        act(() => target.focus());
+        await act(() => vi.advanceTimersByTimeAsync(200));
+        expect(document.activeElement).toBe(target);
+        expect(screen.getByRole('tooltip')).toBeTruthy();
+      }
+      act(() => outside.focus());
+      await act(() => vi.advanceTimersByTimeAsync(199));
+      expect(screen.getByRole('tooltip')).toBeTruthy();
+      await act(() => vi.advanceTimersByTimeAsync(1));
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    },
+  );
+
+  test('keeps the tooltip while hovered and cancels a pending close on content focus', async () => {
+    vi.useFakeTimers();
+    render(
+      <>
+        <Tooltip title={<button>Action</button>}>
+          <button>More</button>
+        </Tooltip>
+        <button>Outside</button>
+      </>,
+    );
+    act(() => screen.getByText('More').focus());
+    const action = screen.getByText('Action');
+    const outside = screen.getByText('Outside');
+    fireEvent.pointerEnter(action);
+    act(() => action.focus());
+    act(() => outside.focus());
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+    fireEvent.pointerLeave(action);
+    await act(() => vi.advanceTimersByTimeAsync(100));
+    act(() => action.focus());
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(document.activeElement).toBe(action);
+    act(() => outside.focus());
+    await act(() => vi.advanceTimersByTimeAsync(200));
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  test('includes nested portal content in the parent focus boundary', () => {
+    render(
+      <>
+        <Tooltip
+          closeDelay={0}
+          title={
+            <Tooltip closeDelay={0} title={<a href="#inner">Inner</a>}>
+              <button>Child</button>
+            </Tooltip>
+          }
+        >
+          <button>Parent</button>
+        </Tooltip>
+        <button>Outside</button>
+      </>,
+    );
+    act(() => screen.getByText('Parent').focus());
+    act(() => screen.getByText('Child').focus());
+    const link = screen.getByRole('link');
+    act(() => link.focus());
+    expect(document.activeElement).toBe(link);
+    expect(screen.getAllByRole('tooltip')).toHaveLength(2);
+    act(() => screen.getByText('Outside').focus());
+    expect(screen.queryAllByRole('tooltip')).toHaveLength(0);
+  });
+
+  test('ignores internal scroll events inside tooltip content while dismissing on external scroll', async () => {
+    render(
+      <Tooltip
+        title={
+          <div data-testid="scrollable-content" style={{ overflowY: 'auto' }}>
+            Scrollable details
+          </div>
+        }
+      >
+        Trigger
+      </Tooltip>,
+    );
+    fireEvent.pointerMove(screen.getByText('Trigger'));
+    const scrollable = await screen.findByTestId('scrollable-content');
+    fireEvent.scroll(scrollable);
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+    fireEvent.scroll(window);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  test('keeps tooltip open when pressing non-focusable content blurs the focused trigger', async () => {
+    render(
+      <Tooltip
+        closeDelay={0}
+        title={
+          <div
+            onClick={event => {
+              event.preventDefault();
+              event.stopPropagation();
+              const range = document.createRange();
+              range.selectNodeContents(event.currentTarget);
+              const selection = window.getSelection();
+              selection?.removeAllRanges();
+              selection?.addRange(range);
+            }}
+          >
+            Full address
+          </div>
+        }
+      >
+        <a href="#address">Short</a>
+      </Tooltip>,
+    );
+    const link = screen.getByRole('link');
+    act(() => link.focus());
+    const text = await screen.findByText('Full address');
+    fireEvent.pointerDown(text);
+    fireEvent.mouseDown(text);
+    fireEvent.blur(link, { relatedTarget: null });
+    expect(screen.getByRole('tooltip')).toBeTruthy();
+    fireEvent.pointerUp(text);
+    fireEvent.mouseUp(text);
+    fireEvent.click(text);
+    expect(window.getSelection()?.toString()).toBe('Full address');
+    fireEvent.click(document.body);
+    expect(screen.queryByRole('tooltip')).toBeNull();
+  });
+
+  test('preserves existing aria-describedby IDs on the trigger', async () => {
+    const { container } = render(
+      <Tooltip
+        title="Details"
+        triggerProps={{ 'aria-describedby': 'existing-hint' }}
+      >
+        More
+      </Tooltip>,
+    );
+    const trigger = container.querySelector('span[data-part="trigger"]')!;
+    expect(trigger.getAttribute('aria-describedby')).toBe('existing-hint');
+    fireEvent.pointerMove(trigger);
+    const tip = await screen.findByRole('tooltip');
+    expect(trigger.getAttribute('aria-describedby')).toBe(
+      `existing-hint ${tip.id}`,
+    );
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(trigger.getAttribute('aria-describedby')).toBe('existing-hint');
+  });
+
   test('retains copy feedback on click and resets it after dismissal', async () => {
     render(<CopyButton copyText="0x123">Copy</CopyButton>);
     const copy = screen.getByText('Copy');
@@ -252,6 +423,7 @@ describe('Tooltip', () => {
         arrow={false}
         portalled={false}
         closeOnEscape={false}
+        closeDelay={0}
       >
         <button>More</button>
       </Tooltip>

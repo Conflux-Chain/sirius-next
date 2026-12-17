@@ -22,9 +22,14 @@ export interface TooltipProps extends OverlayProps {
   interactive?: boolean;
 }
 
-// Each tooltip's content gets its own group, including across React portals.
+type ActiveTooltip = {
+  dismiss: VoidFunction;
+  contains: (target: Node | null) => boolean;
+};
+
+// A child portal belongs to its parent's focus boundary even outside its DOM.
 const ActiveTooltipContext = createContext<
-  React.MutableRefObject<VoidFunction | undefined>
+  React.MutableRefObject<ActiveTooltip | undefined>
 >({ current: undefined });
 
 function onTrigger<E extends React.SyntheticEvent>(
@@ -59,10 +64,11 @@ export const Tooltip: React.FC<TooltipProps> = ({
   const uniqueId = useId();
   const contentId = `tooltip:${id ?? uniqueId}:content`;
   const activeTooltip = useContext(ActiveTooltipContext);
-  const activeChild = useRef<VoidFunction>();
+  const activeChild = useRef<ActiveTooltip>();
   const triggerRef = useRef<HTMLSpanElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
-  const hovered = useRef(false);
+  const hovered = useRef<'trigger' | 'content'>();
+  const pointerDownInContent = useRef(false);
   const [localOpen, setLocalOpen] = useState(false);
   const [pending, setPending] = useState<boolean>();
   const enabled = Boolean(title);
@@ -93,7 +99,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
 
   useEffect(() => {
     if (!enabled) {
-      hovered.current = false;
+      hovered.current = undefined;
       setPending(undefined);
       setLocalOpen(false);
       return;
@@ -109,24 +115,59 @@ export const Tooltip: React.FC<TooltipProps> = ({
   const dismiss = useCallback(() => changeOpen(false), [changeOpen]);
   useClickAway([triggerRef, contentRef], dismiss, visible);
 
+  const contains = useCallback(
+    (target: Node | null): boolean =>
+      Boolean(
+        triggerRef.current?.contains(target) ||
+          contentRef.current?.contains(target) ||
+          activeChild.current?.contains(target),
+      ),
+    [],
+  );
+
   useEffect(() => {
     if (!visible) return;
-    activeTooltip.current?.();
-    activeTooltip.current = dismiss;
+    activeTooltip.current?.dismiss();
+    const current = { dismiss, contains };
+    activeTooltip.current = current;
     return () => {
-      if (activeTooltip.current === dismiss) activeTooltip.current = undefined;
+      pointerDownInContent.current = false;
+      if (hovered.current === 'content') hovered.current = undefined;
+      if (activeTooltip.current === current) activeTooltip.current = undefined;
     };
-  }, [visible, dismiss, activeTooltip]);
+  }, [visible, dismiss, contains, activeTooltip]);
 
   useEffect(() => {
     if (!visible && !pending) return;
     function onKeyDown(event: KeyboardEvent) {
       if (closeOnEscape && event.key === 'Escape') dismiss();
     }
-    window.addEventListener('scroll', dismiss, true);
+    function onScroll(event: Event) {
+      if (
+        event.target instanceof Node &&
+        (contentRef.current?.contains(event.target) ||
+          activeChild.current?.contains(event.target))
+      )
+        return;
+      dismiss();
+    }
+    function clearContentPointerDown() {
+      pointerDownInContent.current = false;
+    }
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('pointerup', clearContentPointerDown, true);
+    window.addEventListener('mouseup', clearContentPointerDown, true);
+    window.addEventListener('pointercancel', clearContentPointerDown, true);
     document.addEventListener('keydown', onKeyDown);
     return () => {
-      window.removeEventListener('scroll', dismiss, true);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('pointerup', clearContentPointerDown, true);
+      window.removeEventListener('mouseup', clearContentPointerDown, true);
+      window.removeEventListener(
+        'pointercancel',
+        clearContentPointerDown,
+        true,
+      );
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [visible, pending, dismiss, closeOnEscape]);
@@ -135,16 +176,43 @@ export const Tooltip: React.FC<TooltipProps> = ({
   if (!enabled) return <span className={triggerClass}>{children}</span>;
 
   function hover(event: React.PointerEvent) {
-    if (event.pointerType === 'touch' || hovered.current) return;
-    hovered.current = true;
+    if (event.pointerType === 'touch') return;
+    const area =
+      event.currentTarget === triggerRef.current ? 'trigger' : 'content';
+    if (hovered.current === area) return;
+    hovered.current = area;
     schedule(true);
   }
 
   function leave(event: React.PointerEvent) {
     if (event.pointerType === 'touch') return;
-    hovered.current = false;
+    hovered.current = undefined;
+    if (!contains(document.activeElement)) schedule(false);
+  }
+
+  function handleBlur({ relatedTarget }: React.FocusEvent) {
+    if (
+      hovered.current ||
+      (pointerDownInContent.current && !relatedTarget) ||
+      (relatedTarget instanceof Node && contains(relatedTarget))
+    )
+      return;
     schedule(false);
   }
+
+  function markContentPointerDown() {
+    pointerDownInContent.current = true;
+  }
+
+  const describedBy =
+    Array.from(
+      new Set(
+        [
+          ...(triggerProps?.['aria-describedby']?.trim().split(/\s+/) ?? []),
+          ...(visible ? [contentId] : []),
+        ].filter(Boolean),
+      ),
+    ).join(' ') || undefined;
 
   const trigger = (
     <span
@@ -156,9 +224,7 @@ export const Tooltip: React.FC<TooltipProps> = ({
       data-part="trigger"
       data-state={visible ? 'open' : 'closed'}
       data-expanded={visible ? '' : undefined}
-      aria-describedby={
-        visible ? contentId : triggerProps?.['aria-describedby']
-      }
+      aria-describedby={describedBy}
       onPointerEnter={onTrigger(triggerProps?.onPointerEnter, hover)}
       onPointerMove={onTrigger(triggerProps?.onPointerMove, hover)}
       onPointerLeave={onTrigger(triggerProps?.onPointerLeave, leave)}
@@ -169,10 +235,11 @@ export const Tooltip: React.FC<TooltipProps> = ({
       onClick={onTrigger(triggerProps?.onClick, () =>
         changeOpen(!closeOnPointerDown),
       )}
-      onFocus={onTrigger(triggerProps?.onFocus, () => changeOpen(true))}
-      onBlur={onTrigger(triggerProps?.onBlur, event => {
-        if (!contentRef.current?.contains(event.relatedTarget)) dismiss();
+      onFocus={onTrigger(triggerProps?.onFocus, () => {
+        pointerDownInContent.current = false;
+        changeOpen(true);
       })}
+      onBlur={onTrigger(triggerProps?.onBlur, handleBlur)}
     >
       {children}
     </span>
@@ -199,10 +266,21 @@ export const Tooltip: React.FC<TooltipProps> = ({
           !interactive && 'pointer-events-none',
           containerClassName,
         )}
-        onPointerEnter={() => setPending(undefined)}
+        onFocus={() => {
+          pointerDownInContent.current = false;
+          setPending(undefined);
+        }}
+        onBlur={handleBlur}
+        onPointerEnter={hover}
         onPointerLeave={leave}
+        onPointerCancel={leave}
+        onPointerDownCapture={markContentPointerDown}
+        onMouseDownCapture={markContentPointerDown}
         onMouseDown={event => event.stopPropagation()}
-        onClick={event => event.stopPropagation()}
+        onClick={event => {
+          pointerDownInContent.current = false;
+          event.stopPropagation();
+        }}
       >
         {arrow && <Popper.Arrow {...arrowProps} />}
         <div

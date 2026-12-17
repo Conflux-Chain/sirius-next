@@ -61,9 +61,15 @@ export const DecimalsSelect = ({
   mode = 'decimals',
 }: DecimalsSelectProps) => {
   const [open, setOpen] = useState(false);
+  const [keyboardOpen, setKeyboardOpen] = useState(false);
   const [selected, setSelected] = useState(() =>
     options.find(option => option === value),
   );
+  const closePopover = () => {
+    setOpen(false);
+    setKeyboardOpen(false);
+  };
+
   const handleDecimalsChange = (value: string) => {
     if (!value) {
       onChange(undefined);
@@ -78,12 +84,24 @@ export const DecimalsSelect = ({
   };
   return (
     <Popover
-      autoFocus={false}
+      autoFocus={keyboardOpen}
+      triggerProps={{
+        onKeyDown: event => {
+          setKeyboardOpen(
+            !open && (event.key === 'Enter' || event.key === ' '),
+          );
+        },
+        onPointerDown: () => {
+          setKeyboardOpen(false);
+        },
+      }}
       content={
         <div className="flex flex-col gap-8px w-76px">
           {options.map(option => (
-            <div
+            <button
+              type="button"
               className={clsx(
+                'm-0 p-0 border-0 rounded-0 [font:inherit] text-inherit text-left',
                 'cursor-pointer bg-[#fff] hover:bg-[#f1f3f5] w-full flex items-center justify-between',
                 optionsClassName,
               )}
@@ -91,12 +109,12 @@ export const DecimalsSelect = ({
               onClick={() => {
                 setSelected(option);
                 onChange(option);
-                setOpen(false);
+                closePopover();
               }}
             >
               <Value mode={mode} value={option} />
               {option === selected && <Check className="w-16px h-16px" />}
-            </div>
+            </button>
           ))}
           <div className={clsx('bg-[#fff] w-full', optionsClassName)}>
             <CustomOption
@@ -109,7 +127,7 @@ export const DecimalsSelect = ({
       }
       containerClassName={popoverClassName}
       onOpen={() => setOpen(true)}
-      onClose={() => setOpen(false)}
+      onClose={closePopover}
       open={open}
       positioning={{
         placement: 'auto',

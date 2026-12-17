@@ -1,11 +1,20 @@
-import { Fragment, type ReactNode } from 'react';
+import {
+  cloneElement,
+  Fragment,
+  isValidElement,
+  type ComponentProps,
+  type ReactNode,
+} from 'react';
 import * as Primitive from '@radix-ui/react-popover';
+import { Slot } from '@radix-ui/react-slot';
 import clsx from 'clsx';
 import { cn } from 'src/utils';
 import { getOverlayLayout, type OverlayProps } from '../overlay';
 
 export interface PopoverProps extends OverlayProps {
   content?: ReactNode;
+  /** Use a single focusable child that forwards its ref and trigger props. */
+  asChild?: boolean;
   closeOnEsc?: boolean;
   closeOnInteractOutside?: boolean;
   autoFocus?: boolean;
@@ -14,6 +23,7 @@ export interface PopoverProps extends OverlayProps {
 export const Popover: React.FC<PopoverProps> = ({
   id,
   content,
+  asChild = false,
   children,
   positioning,
   className,
@@ -34,7 +44,36 @@ export const Popover: React.FC<PopoverProps> = ({
     triggerProps?.className,
   );
   if (!content) {
-    return <span className={triggerClass}>{children}</span>;
+    if (!asChild) {
+      return (
+        <span id={id} {...triggerProps} className={triggerClass}>
+          {children}
+        </span>
+      );
+    }
+    if (!isValidElement<ComponentProps<'button'>>(children)) {
+      return <>{children}</>;
+    }
+
+    // Match Radix Trigger's default even when the popover has no content.
+    const child =
+      children.type === 'button' && children.props.type == null
+        ? cloneElement(children, { type: 'button' })
+        : children;
+    return (
+      <Slot id={id} {...triggerProps} className={triggerClass}>
+        {child}
+      </Slot>
+    );
+  }
+
+  function handleTriggerKeyDown(event: React.KeyboardEvent<HTMLElement>) {
+    triggerProps?.onKeyDown?.(event);
+    if (event.defaultPrevented || event.target !== event.currentTarget) return;
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      event.currentTarget.click();
+    }
   }
 
   const Portal = portalled ? Primitive.Portal : Fragment;
@@ -48,27 +87,18 @@ export const Popover: React.FC<PopoverProps> = ({
       open={open}
       onOpenChange={next => (next ? onOpen?.() : onClose?.())}
     >
-      <Primitive.Trigger asChild>
-        <span
-          id={id}
-          role="button"
-          tabIndex={0}
-          data-scope="popover"
-          data-part="trigger"
-          {...triggerProps}
-          className={triggerClass}
-          onKeyDown={event => {
-            triggerProps?.onKeyDown?.(event);
-            if (event.defaultPrevented || event.target !== event.currentTarget)
-              return;
-            if (event.key === 'Enter' || event.key === ' ') {
-              event.preventDefault();
-              event.currentTarget.click();
-            }
-          }}
-        >
-          {children}
-        </span>
+      <Primitive.Trigger
+        asChild
+        id={id}
+        role={asChild ? undefined : 'button'}
+        tabIndex={asChild ? undefined : 0}
+        data-scope="popover"
+        data-part="trigger"
+        {...triggerProps}
+        className={triggerClass}
+        onKeyDown={asChild ? triggerProps?.onKeyDown : handleTriggerKeyDown}
+      >
+        {asChild ? children : <span>{children}</span>}
       </Primitive.Trigger>
       <Portal>
         <Primitive.Content

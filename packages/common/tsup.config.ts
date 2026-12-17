@@ -59,6 +59,7 @@ export default defineConfig({
     '@radix-ui/react-popover',
     '@radix-ui/react-popper',
     '@radix-ui/react-select',
+    '@radix-ui/react-slot',
     '@radix-ui/react-radio-group',
     '@rc-component/table',
     'viem',
