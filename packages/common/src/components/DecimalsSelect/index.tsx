@@ -102,7 +102,7 @@ export const DecimalsSelect = ({
               type="button"
               className={clsx(
                 'm-0 p-0 border-0 rounded-0 [font:inherit] text-inherit text-left',
-                'cursor-pointer bg-[#fff] hover:bg-[#f1f3f5] w-full flex items-center justify-between',
+                'cursor-pointer bg-[#fff] hover:bg-[#f1f3f5] focus:bg-[#f1f3f5] w-full flex items-center justify-between',
                 optionsClassName,
               )}
               key={option}
