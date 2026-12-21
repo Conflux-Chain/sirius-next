@@ -1,4 +1,4 @@
-import { describe, test, expect, vi, beforeAll } from 'vitest';
+import { afterEach, describe, expect, test } from 'vitest';
 import {
   encodeFunctionData,
   encodeFunctionResult,
@@ -7,16 +7,12 @@ import {
 } from 'viem';
 import { formatAbiItem as formatCoreAbiItem } from 'cive/utils';
 import type { Abi } from 'viem';
-
-vi.mock('./constants', () => ({
-  NETWORK_ID: 1029,
-  LOCALSTORAGE_KEYS_MAP: {},
-  COMMON_ERROR_OUTPUT_PREFIX: '0x08c379a0',
-  COMMON_PANIC_OUTPUT_PREFIX: '0x4e487b71',
-}));
-
-// Dynamic import after mocking
-const getSdk = () => import('./sdk');
+import { useEnv } from '../store';
+import {
+  decodeErrorResult,
+  decodeFunctionData,
+  decodeFunctionResult,
+} from './sdk';
 
 // Helper: build error calldata = 4-byte selector + ABI-encoded params.
 // viem's encodeErrorResult only returns the selector in v2, so we build it manually.
@@ -89,15 +85,80 @@ const overloadedResultAbi: Abi = [
   },
 ];
 
-describe('decodeFunctionData', () => {
-  let decodeFunctionData: Awaited<
-    ReturnType<typeof getSdk>
-  >['decodeFunctionData'];
-
-  beforeAll(async () => {
-    ({ decodeFunctionData } = await getSdk());
+describe('Core address decoding', () => {
+  afterEach(() => {
+    useEnv.getState().SET_ENV_CONFIG({});
   });
 
+  test('requires a network for address arguments, results and errors', () => {
+    const address = '0x179163079538236a96256f001f8eabf2dcebded0';
+    const inputs = [{ name: 'owner', type: 'address' }];
+    const abi: Abi = [
+      {
+        type: 'function',
+        name: 'ownerOf',
+        stateMutability: 'view',
+        inputs,
+        outputs: inputs,
+      },
+      { type: 'error', name: 'InvalidOwner', inputs },
+    ];
+    const call = encodeFunctionData({
+      abi,
+      functionName: 'ownerOf',
+      args: [address],
+    });
+    const result = encodeAbiParameters(inputs, [address]);
+    const error = buildErrorCalldata('InvalidOwner', inputs, [address]);
+    const params = { abi, space: 'core' } as const;
+    const decoders = [
+      () => decodeFunctionData({ ...params, data: call }).args?.[0],
+      () =>
+        decodeFunctionResult({
+          ...params,
+          data: result,
+          functionName: 'ownerOf',
+        }),
+      () => decodeErrorResult({ ...params, data: error }).args?.[0],
+    ];
+
+    for (const decode of decoders) expect(decode).toThrow(/network id/i);
+    useEnv.getState().SET_ENV_CONFIG({ ENV_NETWORK_ID: 1029 });
+    for (const decode of decoders) expect(decode()).toMatch(/^cfx:/i);
+    useEnv.getState().SET_ENV_CONFIG({ ENV_NETWORK_ID: 0xfffffffe });
+    for (const decode of decoders) expect(decode()).toMatch(/^net4294967294:/i);
+  });
+
+  test('only requires a network for addresses present in a nested array', () => {
+    const vector = {
+      type: 'tuple[]',
+      components: [{ name: 'owner', type: 'address' }],
+    } as const;
+    const abi: Abi = [
+      {
+        type: 'function',
+        name: 'owners',
+        stateMutability: 'view',
+        inputs: [],
+        outputs: [vector],
+      },
+    ];
+    const decode = (owners: { owner: `0x${string}` }[]) =>
+      decodeFunctionResult({
+        abi,
+        data: encodeAbiParameters([vector], [owners]),
+        functionName: 'owners',
+        space: 'core',
+      });
+
+    expect(decode([])).toEqual([]);
+    expect(() =>
+      decode([{ owner: '0x179163079538236a96256f001f8eabf2dcebded0' }]),
+    ).toThrow(/network id/i);
+  });
+});
+
+describe('decodeFunctionData', () => {
   test('evm: decodes single-param function calldata', () => {
     const calldata = encodeFunctionData({
       abi: testAbi,
@@ -164,14 +225,6 @@ describe('decodeFunctionData', () => {
 });
 
 describe('decodeFunctionResult', () => {
-  let decodeFunctionResult: Awaited<
-    ReturnType<typeof getSdk>
-  >['decodeFunctionResult'];
-
-  beforeAll(async () => {
-    ({ decodeFunctionResult } = await getSdk());
-  });
-
   test('evm: decodes function result', () => {
     const encoded = encodeFunctionResult({
       abi: testAbi,
@@ -290,14 +343,6 @@ describe('decodeFunctionResult', () => {
 });
 
 describe('decodeErrorResult', () => {
-  let decodeErrorResult: Awaited<
-    ReturnType<typeof getSdk>
-  >['decodeErrorResult'];
-
-  beforeAll(async () => {
-    ({ decodeErrorResult } = await getSdk());
-  });
-
   test('evm: decodes error with inputs', () => {
     const encoded = buildErrorCalldata(
       'InvalidValue',

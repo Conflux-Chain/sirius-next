@@ -7,7 +7,6 @@ vi.mock('../store', () => ({
     ENV_RPC_SERVER: 'https://rpc.example',
   }),
 }));
-vi.mock('./constants', () => ({ NETWORK_ID: 1029 }));
 vi.mock('viem', async () => {
   const actual = await vi.importActual<typeof import('viem')>('viem');
   return {

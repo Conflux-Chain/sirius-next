@@ -1,6 +1,8 @@
 import {
   isZeroAddress,
   formatAddress,
+  formatAddressHexToBase32,
+  getCoreAddressInfo,
   isCoreMainOrTestAddress,
   isCoreMainnetAddress,
   isCoreTestnetAddress,
@@ -12,6 +14,7 @@ import {
   isInnerContractAddress,
   isSpecialAddress,
 } from './address';
+import { useEnv } from '../store';
 import { test, expect, describe } from 'vitest';
 
 describe('isCoreMainOrTestAddress', () => {
@@ -224,6 +227,23 @@ describe('isZeroAddress', () => {
 });
 
 describe('formatAddress', () => {
+  test('uses the current network for the same hex address after initialization', () => {
+    const hex = '0x179163079538236a96256f001f8eabf2dcebded0';
+    const { ENV_CONFIG, SET_ENV_CONFIG } = useEnv.getState();
+    try {
+      SET_ENV_CONFIG({ ENV_NETWORK_ID: 1029 });
+      expect(formatAddress(hex, 'base32')).toMatch(/^cfx:/);
+      expect(getCoreAddressInfo(hex)?.netId).toBe(1029);
+
+      SET_ENV_CONFIG({ ENV_NETWORK_ID: 1 });
+      expect(formatAddress(hex, 'base32')).toMatch(/^cfxtest:/);
+      expect(formatAddressHexToBase32(hex)).toMatch(/^cfxtest:/);
+      expect(getCoreAddressInfo(hex)?.netId).toBe(1);
+    } finally {
+      SET_ENV_CONFIG(ENV_CONFIG);
+    }
+  });
+
   test('returns true for valid Hex address', () => {
     const hexAddress = 'cfx:aaketjh9tkj5g2k4zx3kfvb9vkku8nr956n0en4fhe';
     expect(formatAddress(hexAddress, 'base32')).toBe(

@@ -1,5 +1,5 @@
 import SDK from 'js-conflux-sdk';
-import { NETWORK_ID } from './constants';
+import { getNetworkId } from './networkId';
 import {
   checksumHexAddress,
   convertHexToBase32,
@@ -133,11 +133,17 @@ export const isZeroAddress = addressHandlerWrapper(
   },
 );
 
+// A hex address encodes its type even before the host selects a network.
+const getCoreAddressType = (address: LooseAddressType) =>
+  address && isCoreHexAddress(address)
+    ? getCoreHexAddressType(address)
+    : getCoreAddressInfo(address)?.type;
+
 // core
 export const isCoreUserAddress = addressHandlerWrapper(
   (address: LooseAddressType): boolean => {
     if (isZeroAddress(address)) return true;
-    return getCoreAddressInfo(address)?.type === 'user';
+    return getCoreAddressType(address) === 'user';
   },
 );
 
@@ -161,7 +167,7 @@ export const isEvmUserAddress = addressHandlerWrapper(
 export const isCoreContractAddress = addressHandlerWrapper(
   (address: LooseAddressType, isIncludingInnerContract = true): boolean => {
     return (
-      getCoreAddressInfo(address)?.type === 'contract' ||
+      getCoreAddressType(address) === 'contract' ||
       (isIncludingInnerContract && isInnerContractAddress(address))
     );
   },
@@ -203,7 +209,7 @@ export const isInnerContractAddress = addressHandlerWrapper(
 export const isSpecialAddress = addressHandlerWrapper(
   (address: LooseAddressType): boolean => {
     return (
-      getCoreAddressInfo(address)?.type === 'builtin' &&
+      getCoreAddressType(address) === 'builtin' &&
       !isInnerContractAddress(address)
     );
   },
@@ -262,7 +268,7 @@ export const getCoreAddressInfo = addressHandlerWrapper(
     try {
       if (isCoreHexAddress(address)) {
         return {
-          netId: NETWORK_ID,
+          netId: getNetworkId(),
           type: getCoreHexAddressType(address),
         };
       } else if (_isBase32Address(address)) {
@@ -287,7 +293,7 @@ export const formatAddress = <T extends LooseAddressType>(
   try {
     if (outputType === 'base32') {
       if (isCoreHexAddress(address)) {
-        result = convertHexToBase32(address, NETWORK_ID);
+        result = convertHexToBase32(address, getNetworkId());
       } else if (_isBase32Address(address)) {
         const reg = /(.*):(.*):(.*)/;
         if (reg.test(address)) {
@@ -324,7 +330,7 @@ export const isSimplyBase32Address = (address: LooseAddressType) => {
 // Convert hex to base32 for the bridge interface.
 export const formatAddressHexToBase32 = (address: LooseAddressType) => {
   if (typeof address === 'string' && isHexAddress(address)) {
-    return convertHexToBase32(address, NETWORK_ID.toString());
+    return convertHexToBase32(address, getNetworkId().toString());
   }
   return address;
 };

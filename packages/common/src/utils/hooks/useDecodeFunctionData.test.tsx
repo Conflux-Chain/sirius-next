@@ -152,6 +152,7 @@ describe('useDecodeFunctionData', () => {
 
         expect(decoded.failed).toBe(false);
         expect(decoded.decodedParams?.functionName).toBe('getValue');
+        expect(decoded.decodedResults).toEqual([123n]);
         expect(isLoading).toBe(false);
       }
     });

@@ -2,7 +2,7 @@ import type {
   ConvertedToObjectType,
   TranslationResource,
 } from '@cfxjs/sirius-next-i18n/types';
-import { LOCALSTORAGE_KEYS_MAP } from '../utils/constants';
+import type { LOCALSTORAGE_KEYS_MAP } from '../utils/storageKeys';
 
 export interface EnvState<T> {
   ENV_CONFIG: T;
