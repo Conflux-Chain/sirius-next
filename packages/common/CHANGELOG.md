@@ -1,5 +1,13 @@
 # @cfxjs/sirius-next-common
 
+## 0.10.1
+
+### Patch Changes
+
+- df8aa05: Resolve the network ID before initializing scan clients. Ignore missing or
+  invalid cached IDs and use the active network for Core addresses, ABI decoding
+  and SDK clients. The legacy `NETWORK_ID` export follows the environment store.
+
 ## 0.10.0
 
 ### Minor Changes
