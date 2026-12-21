@@ -24,9 +24,6 @@ const coreTransport = { space: 'core' };
 vi.mock('../store', () => ({
   getEnvConfig: (...args: unknown[]) => getEnvConfigMock(...args),
 }));
-vi.mock('./constants', () => ({
-  NETWORK_ID: 1029,
-}));
 vi.mock('viem', async () => {
   const actual = await vi.importActual<typeof import('viem')>('viem');
   return {
@@ -401,6 +398,34 @@ describe('sdk public clients', () => {
       },
       transport: evmTransport,
     });
+  });
+
+  test('replaces the client when the network or RPC changes', async () => {
+    const sdk = await loadSdk();
+    evmClient.estimateGas.mockResolvedValue(21000n);
+    const estimate = () => sdk.estimateGas({ space: 'evm' });
+    await estimate();
+
+    getEnvConfigMock.mockReturnValue({
+      ...DEFAULT_ENV_CONFIG,
+      ENV_NETWORK_ID: 71,
+    });
+    await estimate();
+    expect(defineEVMChainMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({ id: 71 }),
+    );
+    getEnvConfigMock.mockReturnValue({
+      ENV_NETWORK_ID: 71,
+      ENV_RPC_SERVER: 'https://other.example.com',
+    });
+    await estimate();
+    await estimate();
+    expect(defineEVMChainMock).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        rpcUrls: { default: { http: ['https://other.example.com'] } },
+      }),
+    );
+    expect(createPublicEVMClientMock).toHaveBeenCalledTimes(3);
   });
 
   test('caches one client per space and reuses the cached client', async () => {

@@ -30,64 +30,58 @@ import type {
   PublicClient as CorePublicClient,
   Address as CoreAddress,
 } from 'cive';
-import { NETWORK_ID } from './constants';
+import { getNetworkId } from './networkId';
 import { getEnvConfig } from '../store';
 import {
   decodeErrorResult as decodeCoreErrorResult,
   defineChain as defineCoreChain,
+  getAbiNetworkId,
 } from './cive-plugins';
 import { Space } from './types';
 import { normalizeTransactionLists } from './transactionLists';
 
-const clientMap: Record<Space, EVMPublicClient | CorePublicClient | null> = {
-  evm: null,
-  core: null,
-};
+interface CachedClient {
+  key: string;
+  client: EVMPublicClient | CorePublicClient;
+}
 
-function getPublicClient(space: 'evm' | 'core') {
-  const ENV_CONFIG = getEnvConfig();
-  const config = ENV_CONFIG.ENV_WALLET_CONFIG || {
-    chainId: ENV_CONFIG.ENV_NETWORK_ID,
+const clientMap: Partial<Record<Space, CachedClient>> = {};
+
+function getPublicClient(space: Space) {
+  const env = getEnvConfig();
+  const networkId = getNetworkId();
+  const config = env.ENV_WALLET_CONFIG || {
     chainName: 'Conflux Network',
-    rpcUrls: [ENV_CONFIG.ENV_RPC_SERVER],
-    blockExplorerUrls: [window.location.origin],
+    rpcUrls: [env.ENV_RPC_SERVER],
     nativeCurrency: {
       name: 'Conflux',
       symbol: 'CFX',
       decimals: 18,
     },
   };
-  if (!clientMap[space]) {
-    clientMap[space] =
-      space === 'core'
-        ? createPublicCoreClient({
-            chain: defineCoreChain({
-              id: NETWORK_ID,
-              name: config.chainName,
-              rpcUrls: {
-                default: {
-                  http: config.rpcUrls,
-                },
-              },
-              nativeCurrency: config.nativeCurrency,
-            }),
-            transport: coreHttp(),
-          })
-        : createPublicEVMClient({
-            chain: defineEVMChain({
-              id: NETWORK_ID,
-              name: config.chainName,
-              rpcUrls: {
-                default: {
-                  http: config.rpcUrls,
-                },
-              },
-              nativeCurrency: config.nativeCurrency,
-            }),
-            transport: evmHttp(),
-          });
-  }
-  return clientMap[space]!;
+  const key = JSON.stringify([networkId, config.rpcUrls]);
+  const cached = clientMap[space];
+  if (cached?.key === key) return cached.client;
+
+  const chain = {
+    id: networkId,
+    name: config.chainName,
+    rpcUrls: { default: { http: config.rpcUrls } },
+    nativeCurrency: config.nativeCurrency,
+  };
+  const client =
+    space === 'core'
+      ? createPublicCoreClient({
+          chain: defineCoreChain(chain),
+          transport: coreHttp(),
+        })
+      : createPublicEVMClient({
+          chain: defineEVMChain(chain),
+          transport: evmHttp(),
+        });
+
+  clientMap[space] = { key, client };
+  return client;
 }
 
 export type CoreEstimateGasTag =
@@ -318,7 +312,7 @@ export const decodeFunctionData = ({
     return decodeCoreFunctionData({
       data,
       abi,
-      networkId: NETWORK_ID,
+      networkId: getAbiNetworkId(),
     });
   } else {
     return decodeEVMFunctionData({
@@ -344,7 +338,7 @@ export const decodeFunctionResult = ({
       data,
       functionName,
       abi,
-      networkId: NETWORK_ID,
+      networkId: getAbiNetworkId(),
     });
   } else {
     return decodeEVMFunctionResult({

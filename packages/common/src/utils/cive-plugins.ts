@@ -15,7 +15,11 @@ import {
   decodeAbiParameters as decodeCoreAbiParameters,
   formatAbiItem as formatCoreAbiItem,
 } from 'cive/utils';
-import { NETWORK_ID } from './constants';
+import { currentNetworkId } from './networkId';
+
+// cive requires a number but only validates it when decoding an address.
+// NaN makes that conversion fail without assigning a network to other ABI values.
+export const getAbiNetworkId = () => currentNetworkId() ?? Number.NaN;
 
 export function defineChain<
   TFormatters extends ChainFormatters,
@@ -86,7 +90,7 @@ export function decodeErrorResult<
         ? decodeCoreAbiParameters(
             abiItem.inputs,
             `0x${data.slice(10)}`,
-            NETWORK_ID,
+            getAbiNetworkId(),
           )
         : undefined,
     errorName: (abiItem as { name: string }).name,

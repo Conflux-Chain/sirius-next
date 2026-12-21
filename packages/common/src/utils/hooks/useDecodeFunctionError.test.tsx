@@ -74,23 +74,27 @@ describe('useDecodeFunctionError', () => {
     vi.restoreAllMocks();
   });
 
-  test('decodes standard Error before lower-priority loading state', () => {
-    useContractDetail
-      .mockReset()
-      .mockReturnValueOnce({ data: undefined, isLoading: true })
-      .mockReturnValueOnce({ data: undefined, isLoading: true });
-    useAbiItemById.mockReturnValue({ data: undefined, isLoading: true });
+  test.each(['core', 'evm'] as const)(
+    '%s: decodes standard Error before network initialization and lower-priority loading state',
+    space => {
+      useContractDetail
+        .mockReset()
+        .mockReturnValueOnce({ data: undefined, isLoading: true })
+        .mockReturnValueOnce({ data: undefined, isLoading: true });
+      useAbiItemById.mockReturnValue({ data: undefined, isLoading: true });
 
-    const [decoded, isLoading] = renderError({
-      errorData: standardErrorData,
-    });
+      const [decoded, isLoading] = renderError({
+        errorData: standardErrorData,
+        space,
+      });
 
-    expect(decoded).toMatchObject({
-      errorName: 'Error',
-      args: ['execution reverted'],
-    });
-    expect(isLoading).toBe(false);
-  });
+      expect(decoded).toMatchObject({
+        errorName: 'Error',
+        args: ['execution reverted'],
+      });
+      expect(isLoading).toBe(false);
+    },
+  );
 
   test('decodes from the external error ABI first', () => {
     const [decoded, isLoading] = renderError({ abi: errorAbi });

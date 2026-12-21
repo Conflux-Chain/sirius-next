@@ -185,9 +185,14 @@ scan 启动 -> i18n 资源 + 环境/全局配置 -> common store -> 组件与工
 `react-i18next` 的 `t()` 和 common store 中的键对象；因此宿主还需初始化
 i18next，二者必须保持同一资源空间。
 
-环境中已被公共包使用的字段包括 `ENV_NETWORK_ID`、`ENV_RPC_SERVER`、
-`ENV_OPEN_API_HOST` 和可选的 `ENV_WALLET_CONFIG`。具体配置加载协议尚未在新
-应用中实现。
+两个 scan 入口在加载业务模块和钱包前调用 `getInitialNetworkId`，把解析后的
+`ENV_NETWORK_ID` 和 RPC、API、钱包配置同步写入 `useEnv`。缓存缺失、不可读
+或无效时使用环境值。缓存、环境和 `/v1/frontend` 都接受整数及十进制数字字符串，
+范围为 `1 ≤ ID < 0xffffffff`。有效的配置变更在刷新后生效。
+
+旧导出 `NETWORK_ID` 随环境 store 更新。地址转换和 SDK 客户端使用
+`getNetworkId()` 读取当前值。Core ABI 解码仅在实际转换地址时要求网络 ID，
+初始化前也能解码普通参数、返回值和 `Error(string)`。
 
 ### 6.2 HTTP 与链请求
 
@@ -225,8 +230,7 @@ Core 费用组合与大小关系交由节点校验。Core `tag` 支持 `latest_s
 `earliest` 以规避 cive 的零值默认回退。不支持的标签及非法编号在 RPC 前报错。
 类型和运行时均拒绝 `authorizationList`。字符串 value 按 SDK/RPC 需要转为
 bigint/Hex；client 优先使用 `ENV_WALLET_CONFIG`，否则从环境 RPC 配置构造 fallback chain。
-切换网络或修改这些初始化字段时，必须明确 client cache 的生命周期，不能只改 store
-而假设已有 client 会自动刷新。
+网络 ID 或 RPC 地址列表变化时，下一次调用会重建对应 Space 的 client。
 
 ### 6.3 Simulate Trace
 
@@ -300,8 +304,7 @@ Simulate RPC。生成分享链接时调用 `encodeCalldataForUrl`，再用标准
    这属于后续整体页面迁移的缺口，不是当前公共能力替换的阻塞项。
 2. 当前迁移依赖 scan 旧仓库消费公共包，公共包版本、软链接/发布包策略和跨仓库
    验证流程仍需标准化。
-3. 环境 store 使用 `any`，启动协议未类型化；`NETWORK_ID` 在模块加载时读取并
-   固化，SDK client 也按 space 缓存，运行时切网的生命周期需要统一设计。
+3. 环境 store 使用 `any`，启动协议未类型化。新应用仍需接入配置加载流程。
 4. 翻译同时依赖 i18next 与 Zustand 键对象，初始化顺序和资源一致性没有应用层
    契约或测试保障。
 5. `common` 以深路径作为公开 API，缺少清晰的 package exports 和稳定性分级。
