@@ -1,126 +1,64 @@
 # ConfluxScan
 
-This repository contains the shared next-generation frontend capabilities for
-ConfluxScan.
+`sirius-next` 为 ConfluxScan 的 Core Space 和 eSpace 站点提供前端公共包：
+组件与工具见 [common 使用指南](packages/common/docs/README.md)，翻译资源见 [i18n 使用指南](packages/i18n/README.md)。
+`apps/` 下的两个应用目前是未接入公共包的占位壳子；日常开发公共包时，通过单元测试和[在站点中联调本地包](docs/CROSS_REPO_CONTEXT.md#在站点中联调本地包)验证改动。
+开发业务页面时，Core Space 使用 `sirius` 仓库，eSpace 使用 `sirius-eth` 仓库。
 
-During the current migration phase, Core Space and eSpace continue to maintain
-their pages and deployments independently in the scan projects. This repository
-focuses on extracting reusable components and logic into `packages/*`; each
-scan project then replaces its old implementation with the next package. Once
-scan mainly contains page composition and Space-specific logic, the team can
-decide whether to migrate the page deployments as a separate phase.
+## 公共包能力
 
-For the three-repository workspace layout, source-repository rules, and the
-component migration workflow, see
-[docs/CROSS_REPO_CONTEXT.md](docs/CROSS_REPO_CONTEXT.md).
+| 领域       | 已有功能                                                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------- |
+| 地址与合约 | Core 和 EVM 地址展示、名称映射、代理合约、智能账户和钓鱼地址提示                                   |
+| 交易与日志 | 交易行为（Transaction Action）、交易追踪、账户抽象（AA）交易详情和失败原因、合约事件与 Topic0 搜索 |
+| 解码与模拟 | 函数输入、输出及错误数据的 ABI 解码，分享链接中的 calldata 编解码、Gas 估算和 EVM 交易模拟         |
+| 界面组件   | 表格、图表、弹窗、表单、搜索、文件上传和 CSV 下载                                                  |
+| 数据访问   | SWR 数据请求、RPC 和 SDK、ENS、IPFS 网关、合约统计和 Gas 数据                                      |
+| 多语言     | Core 和 EVM 的英文、简体中文资源及翻译类型                                                         |
 
-### Develop
+## 项目文档
 
-Use pnpm 9.5.0 with the Node.js version in `.nvmrc` (22.23.4) for local
-development. The lint tools require Node.js 22.13.0 or later on the 22.x
-line, or Node.js 24 or later. The published common package requires Node.js >=22.
-Tests run on Node.js 22 and 24 in CI; releases use Node.js 24.
+| 文档                                     | 主要内容                                           |
+| ---------------------------------------- | -------------------------------------------------- |
+| [架构说明](docs/ARCHITECTURE.md)         | 包之间的依赖、数据流、运行机制和构建方式           |
+| [跨仓库迁移](docs/CROSS_REPO_CONTEXT.md) | 迁移策略、模块抽取、站点联调、兼容性检查和交付验收 |
+| [开发待办](docs/TODO.md)                 | 任务优先级、验收条件和待确认事项                   |
+| [仓库规范](AGENTS.md)                    | 文档、编码、测试和提交要求                         |
 
-To develop all apps and packages, run the following command:
+## 本地开发
 
-```
-pnpm install
-```
+使用 [.nvmrc](.nvmrc) 指定的 Node.js 版本和 [package.json](package.json) 中
+`packageManager` 指定的 pnpm 版本。已发布的 `common` 包要求 Node.js 22 或更高版本。
+运行 ESLint 时，Node.js 22.x 至少需要 22.13，也可以使用 Node.js 24 或更高版本。
 
-```
-pnpm dev
-```
+在仓库根目录运行 `pnpm install` 安装依赖。以下命令也在根目录执行。
 
-During incremental migration, establish a soft connection so the scan projects
-can consume the local packages from this repository.
+| 任务                                                                | 命令                       |
+| ------------------------------------------------------------------- | -------------------------- |
+| 监听 `common` 源码和样式变化，自动重新构建                          | `pnpm dev`                 |
+| 按依赖顺序构建 `common`、`i18n` 和 `apps/*`                         | `pnpm build`               |
+| 运行各包的 ESLint 检查，有警告即失败                                | `pnpm lint`                |
+| 运行一次工作区的全部测试                                            | `pnpm test`                |
+| 生成测试覆盖率报告                                                  | `pnpm test:coverage`       |
+| 检查公共包与两个站点的兼容性                                        | `pnpm test:consumers`      |
+| 格式化已暂存（需先 `git add`）的 JS、TS、TSX、JSON 和 Markdown 文件 | `pnpm format`              |
+| 启动 Core Space 占位应用（未接入公共包）                            | `pnpm --filter core start` |
+| 启动 eSpace 占位应用（未接入公共包）                                | `pnpm --filter evm start`  |
 
-```
-ln -s ../../../sirius-next/packages/common ../sirius/node_modules/@cfxjs/sirius-next-common
-ln -s ../../../sirius-next/packages/i18n ../sirius/node_modules/@cfxjs/sirius-next-i18n
-ln -s ../../../sirius-next/packages/common ../sirius-eth/node_modules/@cfxjs/sirius-next-common
-ln -s ../../../sirius-next/packages/i18n ../sirius-eth/node_modules/@cfxjs/sirius-next-i18n
-```
+[持续集成](.github/workflows/test-on-main-merge.yml) 在 Node.js 22 和 24 上运行工作区测试。
+按文件运行测试、监听文件变化和查看覆盖率报告的方法见 [common 测试指南](packages/common/docs/README.md#单元测试)。
 
-The sibling scan projects must already exist at the paths used above. These
-links are part of the current package-integration workflow; they do not imply
-that the scan pages are being moved into `apps/core` or `apps/evm` now.
+跨仓库开发时，可按需[核对站点接入情况](docs/CROSS_REPO_CONTEXT.md#核对站点接入情况)、
+[联调本地包](docs/CROSS_REPO_CONTEXT.md#在站点中联调本地包)或[验证兼容性](docs/CROSS_REPO_CONTEXT.md#验证两个站点的兼容性)。
 
-### Build
+## 发布公共包
 
-To build all apps and packages, run the following command:
+公共包有需要发布的改动时，运行 `pnpm changeset add`，按提示选择受影响的包和版本变更类型，输入变更摘要。
+将命令生成的 `.changeset/<id>.md` 与代码一起提交。摘要写法见[变更说明编写指南](.changeset/README.md)。
 
-```
-pnpm build
-```
+推送到 `main` 后，[发布流程](.github/workflows/release.yml) 使用 Node.js 24 构建，
+再由 Changesets 创建版本更新 PR 或将新版本发布到 npm。
 
-### Verify scan consumers
-
-To verify that the packed common package shares the Router and i18n runtime
-instances provided by both sibling scan projects, and that its chart adapter
-renders under their Webpack development and production builds, run:
-
-```
-pnpm test:consumers
-```
-
-The check reads the current `node_modules` of `../sirius` and `../sirius-eth`,
-creates temporary packed-package fixtures, and does not modify either scan
-repository. Override the paths with `SIRIUS_CORE_PATH` and `SIRIUS_EVM_PATH`
-when the sibling projects are located elsewhere.
-
-Chart checks use each consumer's installed Webpack, jsdom, Highcharts and React
-wrapper dependencies. Webpack 4 runs in a child process with Node's legacy
-OpenSSL provider. These fixtures do not replace a scan dependency upgrade,
-full build or browser page regression. See
-[chart compatibility and release checks](packages/common/docs/chart-compatibility.md).
-
-### Simulate transaction lists
-
-EVM simulation supports access lists and signed authorization lists. Core gas
-estimation supports access lists, legacy/EIP-1559 fee parameters, and epoch tags,
-but rejects authorization lists; Core simulation remains unsupported. See
-[the transaction-list contract](packages/common/docs/simulate-transaction-lists.md)
-for URL parameters, validation, gas estimation, and consumer release requirements.
-
-### Test coverage
-
-To run the common package tests and generate a V8 coverage report, run:
-
-```
-pnpm test:coverage
-```
-
-The text summary is printed to the terminal. HTML and JSON summary reports are
-written to `coverage/common/`.
-
-### Query parameter compatibility
-
-Common uses `query-string@10.0.0`, which removes the vulnerable
-`decode-uri-component` dependency. Invalid UTF-8 bytes decode to replacement
-characters; query objects and dates must be converted explicitly before
-serialization.
-
-### Deploy
-
-When publishing a reusable package, run the following command to generate the
-changeset files.
-
-```
-pnpm changeset add
-```
-
-then you need commit the changeset files and push to the remote repository.
-
-The scan projects continue to own their own page build and deployment process
-during this incremental migration.
-
-## 🗂 Directory Structure
-
-| Folder      | Contents                                                              |
-| ----------- | --------------------------------------------------------------------- |
-| `apps/`     | Core/EVM application shells and future integration points.            |
-| `packages/` | Reusable public modules consumed by the scan projects and app shells. |
-
-## License
+## 许可证
 
 [MIT](http://opensource.org/licenses/MIT)

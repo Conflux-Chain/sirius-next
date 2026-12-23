@@ -10,6 +10,7 @@ const getFilesEntry = (
     if (
       component === 'images' ||
       component === 'test' ||
+      component.endsWith('.md') ||
       component.includes('.test.')
     ) {
       return;

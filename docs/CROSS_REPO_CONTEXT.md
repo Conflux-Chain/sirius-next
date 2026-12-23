@@ -1,124 +1,140 @@
-# 三仓库联合开发与迁移上下文
+# 跨仓库开发与迁移指南
 
-> 更新时间：2026-08-28
->
-> 本文是后续开发者和 AI agent 接手跨仓库迁移任务时的入口。当前 Codex
-> 工作区同时可以访问三个独立 Git 仓库。路径和分支是本机快照，接手任务时
-> 必须重新执行 `git status --short --branch`，不能把本文的状态当作实时状态。
+## 仓库与权限
 
-## 1. 仓库清单
+三个仓库独立管理依赖、构建和发布。将它们放在同一父目录下，就能使用下表中的相对路径和本地链接。
+路径均以 `sirius-next/` 为起点。
 
-| 仓库          | 本机路径                              | 主要职责                                             | 技术/开发入口                                                      |
-| ------------- | ------------------------------------- | ---------------------------------------------------- | ------------------------------------------------------------------ |
-| `sirius-next` | `/Users/mac/Desktop/code/sirius-next` | 公共组件、hooks、请求/RPC、ABI、链数据逻辑和翻译资源 | pnpm；`pnpm dev`、`pnpm build`、`pnpm test`、`pnpm test:consumers` |
-| `sirius`      | `/Users/mac/Desktop/code/sirius`      | Core Space scan 页面、业务编排、Core 配置和独立部署  | yarn；`yarn start:core`、`yarn start:core-testnet`、`yarn build`   |
-| `sirius-eth`  | `/Users/mac/Desktop/code/sirius-eth`  | eSpace scan 页面、业务编排、EVM 配置和独立部署       | yarn；`yarn start:evm`、`yarn start:evm-testnet`、`yarn build`     |
+| 仓库          | 相对路径        | 维护内容                        | 开发入口                                    |
+| ------------- | --------------- | ------------------------------- | ------------------------------------------- |
+| `sirius-next` | `.`             | 公共组件、工具、测试和翻译      | [工作区命令](../README.md#本地开发)         |
+| `sirius`      | `../sirius`     | Core Space 页面、业务配置和部署 | [Core Space README](../../sirius/README.md) |
+| `sirius-eth`  | `../sirius-eth` | eSpace 页面、业务配置和部署     | [eSpace README](../../sirius-eth/README.md) |
 
-两个 scan 仓库的根目录 README 是其当前可见的开发入口：
+站点源码默认只读，修改条件见[跨仓库权限约定](../AGENTS.md#跨仓库迁移)。
+直接从相邻目录查阅源码，禁止将站点仓库加入 pnpm 工作区或整仓复制进来。
 
-- [Core scan README](../../sirius/README.md)
-- [eSpace scan README](../../sirius-eth/README.md)
+## 迁移策略
 
-当前状态快照（2026-08-28 核验，接手时仍需重新检查）：
+优先抽取职责清晰、复用价值高、两个站点差异小的模块，在 `sirius-next` 中测试并发布公共包。
+各站点独立升级依赖、替换旧实现，负责页面、路由、业务流程和部署。
+当站点主要负责页面组合和各自特有的业务逻辑时，再评估整体迁移页面与部署的时机。
 
-- `sirius-next`：分支 `codex/ai-refactor`，上一轮功能代码基线为已推送的
-  `d3a9b0c`；接手时重新检查工作树，不把本文快照当作实时状态。
-- `sirius`：分支 `dev`，HEAD `47ac9e8c`，当前工作树干净。
-- `sirius-eth`：分支 `feat/verified-contracts`，HEAD `ca4646e`，相对
-  `origin/feat/verified-contracts` ahead 1 commit，当前工作树干净。
+## 准备本地环境
 
-以上状态只用于说明接手时的基线。任何修改前都要分别检查三个仓库的工作树，
-保留用户已有修改，不使用 `git reset --hard` 或其他破坏性操作。
+1. 根据任务确定目标模块、涉及的站点和目标分支，查阅各仓库的 README 确认环境配置、启动和构建方式。
+2. 在三个仓库分别运行 `git status --short --branch` 和 `git rev-parse HEAD`，
+   记录分支、提交和本地改动。若缺少源码、读取权限或版本信息，标明受影响的验证项。
 
-## 2. 当前迁移边界
+### 核对站点接入情况
 
-当前采用 package-first、scan-first 的渐进式迁移方案：
+按需在目标站点仓库核对以下信息。查阅源码和锁文件时，以任务指定的分支或提交为准。
 
-1. `sirius` 和 `sirius-eth` 继续独立维护页面、路由、业务编排、Space 特有逻辑
-   和部署。
-2. 从两个 scan 仓库中识别通用组件和逻辑，迁移到 `sirius-next/packages/*`。
-3. 在对应 scan 仓库中将旧实现替换为 next 包引用，并验证功能、构建和部署。
-4. 重复上述过程，直到 scan 主要剩余页面和 Space 特有逻辑，再单独决定是否
-   启动页面部署的整体迁移。
+| 核对项     | 查阅位置或方法                                                                                       |
+| ---------- | ---------------------------------------------------------------------------------------------------- |
+| 依赖版本   | 查看 `package.json` 中声明的范围和 `yarn.lock` 中锁定的版本                                          |
+| 本地安装   | 检查 `node_modules/@cfxjs/` 下各包的 `package.json`，确认包目录是否为[本地链接](#在站点中联调本地包) |
+| 调用位置   | 在站点根目录运行 `git grep -n '@cfxjs/sirius-next-' HEAD -- src`，再按组件或函数名追踪调用页面       |
+| 构建与部署 | 查看站点的 CI/CD 记录，核对目标环境、部署提交和构建产物                                              |
 
-默认读写规则：
+查询其他版本时，将 `HEAD` 替换为目标分支名或提交哈希。升级前，对照 [common](../packages/common/CHANGELOG.md) 和
+[i18n](../packages/i18n/CHANGELOG.md) 的变更记录确认版本差异。
 
-- `sirius-next` 是公共能力迁移的默认目标仓库。
-- `sirius` 和 `sirius-eth` 默认只读，用于查找源码、调用方、配置和行为契约。
-- 除非用户明确要求替换 scan 引用或修复 scan 代码，否则不要修改两个 scan 仓库。
-- 不要为了跨仓库迁移把两个 scan 项目加入 `sirius-next` 的 pnpm workspace。
-- 不要把两个 scan 项目的完整源码复制进 `sirius-next`；应通过当前工作区路径直接
-  读取源代码，并在迁移记录中固定来源 commit。
+## 单个模块的迁移流程
 
-本地开发期间，scan 项目可以按照根目录 [README](../README.md) 的说明，通过
-软链接消费 `sirius-next` 的 `common` 和 `i18n` 包。软链接是当前增量迁移的
-集成方式，不表示 scan 页面已经迁入 `sirius-next`。
+### 确认迁移范围
 
-## 3. AI agent 接手任务时的读取顺序
+- 找到两个站点中功能相同或相近的实现，列出调用页面、源文件、测试及依赖的样式、
+  图片、翻译键、Hook、状态和接口。
+- 对比组件属性、事件、数据格式、地址处理、错误提示和空状态，确认哪些旧数据仍需兼容。
+- 按[迁移策略](#迁移策略)列出要抽取的公共接口和各站点保留的业务逻辑。
 
-开始跨仓库任务时，按以下顺序建立上下文：
+例如，迁移 Topic0 搜索时，两个站点可以共用 `Topic0Input`。搜索表单如何提交、
+查询参数如何写入路由，仍由各自的页面决定。
 
-1. 读取 `sirius-next/AGENTS.md`。
-2. 读取 `sirius-next/docs/PROJECT_CONTEXT.md`、`ARCHITECTURE.md`、`TODO.md` 和
-   本文。
-3. 读取两个 scan 仓库的根目录 `README.md`，确认各自的启动、构建和环境配置。
-4. 分别检查三个仓库的 `git status --short --branch`。
-5. 在两个 scan 仓库中搜索目标组件的源码、测试、样式、翻译、hooks、store、API
-   和全部调用方。
-6. 固定要参考的源仓库 commit，再开始设计 next 包 API。
+### 抽取公共实现
 
-如果本机路径不存在、仓库没有被当前会话授权读取，或者 source branch/commit
-不明确，应先报告缺失信息，不要凭记忆重建组件行为。
+1. 先用回归测试记录迁移前的行为。按[架构说明](./ARCHITECTURE.md)复用现有组件、
+   请求层、SDK、状态和样式，明确公共接口、站点初始化步骤及 Core 与 EVM 的差异。
+2. 按[仓库规范](../AGENTS.md)补齐类型、翻译和必要的变更说明。
+   检查两个站点使用的导入路径、类型声明和样式文件能否继续使用。
+3. 按[测试规范](../AGENTS.md#测试规范)运行测试、静态检查和构建，
+   完成[站点兼容性检查](#验证两个站点的兼容性)，记录仍需在页面验证的行为。
 
-## 4. 组件迁移标准流程
+### 在站点中替换旧实现
 
-以 `TestFunction` 为例：
+- 升级前，记录各站点最近验证通过的提交、公共包版本和对应的构建产物，供[回滚与恢复](#回滚与恢复)使用。
+- 按目标版本更新依赖与锁文件，替换旧引用，删除或隔离旧实现。需要保留兼容代码时，记录原因和移除条件。
+- 分别测试正常返回、空数据和请求失败的场景，对比迁移前后的页面行为、请求参数和错误提示。
+  在目标仓库运行测试、静态检查和构建，必要时启动站点验证。
+- 从 [common 使用指南](../packages/common/docs/README.md)查找对应模块的接入和验收要求。
+  对照实际调用页面，检查输入边界、旧数据兼容性以及异常情况下的提示和后续请求。
 
-### 4.1 迁移前分析
+### 回滚与恢复
 
-- 在 `sirius` 和 `sirius-eth` 中搜索 `TestFunction` 及可能的同义实现。
-- 找出组件源码、测试、样式、图片、i18n key、hooks、store、请求和全部调用方。
-- 对比 Core/EVM 两端的 props、事件、数据格式、地址处理、错误状态和边界行为。
-- 区分真正跨 Space 的公共逻辑、Core 特有逻辑、EVM 特有逻辑和页面编排逻辑。
-- 记录源仓库、源文件和 commit；先输出迁移分析，确认范围后再修改代码。
+按受影响的站点分别回滚。若问题已影响线上页面，先按该站点的发布流程恢复上一个验证通过的版本，复测关键页面。
 
-### 4.2 在 next 中实现
+1. 在站点仓库中对照迁移前的提交，撤销本次迁移涉及的改动。恢复旧实现、导入路径和样式，
+   以及 `package.json` 和 `yarn.lock` 中对应的依赖条目。
+2. 如果仍在[联调本地包](#在站点中联调本地包)，先还原包目录。进入站点根目录运行 `yarn install --frozen-lockfile`，
+   核对 `node_modules/@cfxjs/` 中实际安装的版本与回滚目标一致。
+3. 运行相关测试和 `yarn build`，按[替换时的测试场景](#在站点中替换旧实现)复测受影响的页面。
+   在[交付验收记录](#交付验收)中注明回滚原因、恢复的提交与包版本、验证环境和结果。
 
-- 将公共部分放入合适的 `packages/common` 子目录；翻译资源放入 `packages/i18n`。
-- 使用明确的 `space: 'core' | 'evm'` 参数或链适配器隔离差异。
-- 复用 common 的请求层、SDK、store、样式和已有公共组件，不在组件内重复实现。
-- 保留旧消费者需要的兼容行为，避免无关的全局重构。
-- 为解析、格式化、请求和 UI 行为补充相邻 Vitest；修改可发布包时创建 Changeset。
+## 本地联调与验证
 
-### 4.3 替换 scan 引用
+### 在站点中联调本地包
 
-只有用户授权修改 scan 仓库时才执行这一步：
+要在真实页面试用本地改动，可以将目标站点中的 `common` 和 `i18n` 临时链接到当前仓库。
 
-- 在 `sirius`、`sirius-eth` 中替换旧 import 或旧实现。
-- 保留页面编排和 Space 特有逻辑在对应 scan 仓库。
-- 分别运行受影响的测试、lint/build 和必要的启动验证。
-- 记录迁移前后行为、遗留兼容代码和回滚方式。
+1. 在目标站点安装依赖，再回到 `sirius-next` 根目录运行 `pnpm build`。
+2. 将目标站点 `node_modules/@cfxjs/` 下的 `sirius-next-common` 和 `sirius-next-i18n`
+   移到 `node_modules` 外暂存。脚本会跳过已有的目录和链接。
+3. 在 `sirius-next` 根目录运行下面的脚本。联调 eSpace 时，将首行改为 `scan_dir=../sirius-eth`。
 
-### 4.4 交付前检查
-
-- 检查三个仓库的 `git diff` 和 `git status`，确认没有误改其他仓库。
-- 说明 next 包测试结果，以及 scan 消费方验证是否完成。
-- 记录源 commit、目标文件、公共 API、Changeset、验证命令和遗留限制。
-
-## 5. 推荐的任务提示模板
-
-```text
-目标仓库：/Users/mac/Desktop/code/sirius-next
-Core Space 参考仓库：/Users/mac/Desktop/code/sirius
-eSpace 参考仓库：/Users/mac/Desktop/code/sirius-eth
-
-请先只读分析两个 scan 仓库中的 <组件名>：
-1. 找出源码、全部调用方、测试、样式、i18n、hooks、store 和 API 依赖；
-2. 对比 Core/EVM 差异；
-3. 说明哪些逻辑适合迁移到 sirius-next，哪些必须留在 scan；
-4. 固定并报告参考 commit；
-5. 先输出迁移方案，不要修改代码。
-
-分析确认后，只修改 sirius-next，将公共部分迁移到合适的 packages/*，补充测试。
-除非我明确授权，否则不要修改 sirius 或 sirius-eth。
+```sh
+scan_dir=../sirius
+for pkg in common i18n; do
+  dest="$scan_dir/node_modules/@cfxjs/sirius-next-$pkg"
+  if [ -e "$dest" ] || [ -L "$dest" ]; then
+    echo "路径已存在，跳过 $dest"
+  else
+    ln -s "$PWD/packages/$pkg" "$dest"
+  fi
+done
 ```
+
+联调结束后，移除本次创建的符号链接，将之前移出的包目录放回原处。
+
+### 验证两个站点的兼容性
+
+先在两个站点安装依赖，再到 `sirius-next` 根目录运行 `pnpm test:consumers`。
+脚本默认从 `../sirius` 和 `../sirius-eth` 读取依赖。站点位于其他目录时，将
+`SIRIUS_CORE_PATH` 和 `SIRIUS_EVM_PATH` 分别设为两个站点根目录的绝对路径。
+
+[兼容性检查脚本](../scripts/verify-common-consumers.mjs) 构建并打包 `common`，在临时目录中
+分别加载两个站点已安装的依赖。脚本以只读方式访问站点，检查以下行为。
+
+- 站点已安装的依赖符合打包后 `common` 声明的 `peerDependencies` 版本范围，
+  且两者共用同一份 React、路由和国际化依赖。
+- 公共组件和 Hook 能读取路由参数和 Provider 提供的翻译。脚本使用本仓库
+  [i18n 的基础资源](../packages/i18n/README.md#选择翻译文件)检查英文复数和切换到简体中文后的提示。
+- [图表](../packages/common/src/components/Charts/README.md#运行兼容性检查)在 Webpack 开发和生产模式下都能正常渲染。
+
+严格校验 `peerDependencies` 时的安装结果需要单独测试。
+站点的完整构建、页面回归和部署按[交付验收流程](#交付验收)验证。
+
+## 交付验收
+
+在对应的 PR 或 Issue 中按模块记录两个站点的验证结果和待验证项，附上相关的 CI/CD 记录。
+
+| 环节       | 需要记录的内容                                               |
+| ---------- | ------------------------------------------------------------ |
+| 来源与范围 | 源仓库、提交、文件、调用位置、两端差异和验收人               |
+| 公共包     | 目标文件、公共接口、变更说明、验证命令及结果、发布版本       |
+| 站点接入   | 目标提交、锁定和实际安装的版本、替换位置、保留的兼容代码     |
+| 页面与部署 | 各站点的独立构建、关键页面回归、目标环境、部署和回滚验证结果 |
+
+交付前，在三个仓库分别运行 `git status`、`git diff` 和 `git diff --cached`，
+对照开始时的本地改动核对提交范围。需要持续跟进的公共包问题记入[开发待办](./TODO.md)。
+站点升级、页面修复和部署任务由对应的站点仓库跟进。
