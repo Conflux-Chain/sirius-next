@@ -1237,6 +1237,8 @@
     },
     "totalRecord": "A total of {{total}} record",
     "totalRecord_plural": "A total of {{total}} records",
+    "totalRecord_one": "A total of {{total}} record",
+    "totalRecord_other": "A total of {{total}} records",
     "totalRecordWithLimit": "Showing the last {{limit}} records (A total of {{total}} records)",
     "totalRecordWithType": "A total of {{total}} {{type}}",
     "totalRecordWithLimitWithType": "Showing the last {{limit}} {{type}} (A total of {{total}} {{type}})",
@@ -1395,7 +1397,7 @@
             "ok": "- <1>OK</1>",
             "undex": "Listed by a decentralized exchange (<1>Submit</1> proof)",
             "dex": "Listed by a decentralized exchange",
-            "moonswap": "- <1>Moonswap</1>",
+            "moonswap": "- <1 target='_blank'>Moonswap</1>",
             "uncmc": "Listed by <0>CoinMarketCap</0> (<1>Submit</1> proof)",
             "cmc": "Listed by <0>CoinMarketCap</0>",
             "remarkTitle": "Additional Remark:",
@@ -1488,16 +1490,28 @@
     "countdown": {
       "year": "{{count}} year",
       "year_plural": "{{count}} years",
+      "year_one": "{{count}} year",
+      "year_other": "{{count}} years",
       "month": "{{count}} month",
       "month_plural": "{{count}} months",
+      "month_one": "{{count}} month",
+      "month_other": "{{count}} months",
       "day": "{{count}} day",
       "day_plural": "{{count}} days",
+      "day_one": "{{count}} day",
+      "day_other": "{{count}} days",
       "hour": "{{count}} hr",
       "hour_plural": "{{count}} hrs",
+      "hour_one": "{{count}} hr",
+      "hour_other": "{{count}} hrs",
       "minute": "{{count}} min",
       "minute_plural": "{{count}} mins",
+      "minute_one": "{{count}} min",
+      "minute_other": "{{count}} mins",
       "second": "{{count}} sec",
       "second_plural": "{{count}} secs",
+      "second_one": "{{count}} sec",
+      "second_other": "{{count}} secs",
       "ago": "ago"
     },
     "startDate": "Start date",
@@ -2168,7 +2182,9 @@
     "cfx": "CFX",
     "wcfx": "WCFX",
     "swapNCFXToWCFX": "Swap N CFX for WCFX",
-    "swapNWCFXToCFX": "Swap N WCFX for N CFX"
+    "swapNWCFXToCFX": "Swap N WCFX for N CFX",
+    "swapNCFXToNWCFX": "Swap {{cfxValue}} CFX for {{wcfxValue}} WCFX",
+    "swapNWCFXToNCFX": "Swap {{wcfxValue}} WCFX for {{cfxValue}} CFX"
   },
   "report": {
     "title": "Report",
@@ -2545,6 +2561,8 @@
         "id": "Account ID",
         "day": "{{number}} Day",
         "day_plural": "{{number}} Days",
+        "day_one": "{{number}} Day",
+        "day_other": "{{number}} Days",
         "all": "Overall Income"
       }
     }

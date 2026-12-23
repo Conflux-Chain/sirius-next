@@ -14,6 +14,7 @@ import {
 import { dirname, join, resolve } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
+import semver from 'semver';
 
 const scriptDir = dirname(fileURLToPath(import.meta.url));
 const repoRoot = resolve(scriptDir, '..');
@@ -25,10 +26,12 @@ const commonPackage = JSON.parse(
 const consumers = [
   {
     name: 'core',
+    locales: 'cspace',
     root: process.env.SIRIUS_CORE_PATH || resolve(repoRoot, '..', 'sirius'),
   },
   {
     name: 'evm',
+    locales: 'evm/base',
     root: process.env.SIRIUS_EVM_PATH || resolve(repoRoot, '..', 'sirius-eth'),
   },
 ];
@@ -80,6 +83,7 @@ const routerMarkup = ReactDOMServer.renderToStaticMarkup(
 assert.match(routerMarkup, /from-consumer-router/);
 
 const i18n = i18next.createInstance();
+const locales = process.argv[2];
 await i18n.init({
   lng: 'en',
   fallbackLng: false,
@@ -87,24 +91,34 @@ await i18n.init({
   resources: {
     en: {
       translation: {
+        ...require(locales + '/en/translation.json'),
         warning: 'Translated warning from consumer provider',
       },
     },
+    'zh-CN': { translation: require(locales + '/zh_cn/translation.json') },
   },
 });
 
-const i18nMarkup = ReactDOMServer.renderToStaticMarkup(
-  React.createElement(
-    I18nextProvider,
-    { i18n },
+function renderWarning(tip) {
+  return ReactDOMServer.renderToStaticMarkup(
     React.createElement(
-      MemoryRouter,
-      null,
-      React.createElement(AbiWarning, { tip: 'warning' }),
+      I18nextProvider,
+      { i18n },
+      React.createElement(
+        MemoryRouter,
+        null,
+        React.createElement(AbiWarning, { tip }),
+      ),
     ),
-  ),
+  );
+}
+assert.match(renderWarning('warning'), /Translated warning from consumer provider/);
+assert.equal(
+  i18n.t('general.totalRecord', { total: 2, count: 2 }),
+  'A total of 2 records',
 );
-assert.match(i18nMarkup, /Translated warning from consumer provider/);
+await i18n.changeLanguage('zh-CN');
+assert.match(renderWarning('contract.abiNotUploaded'), /提交函数签名/);
 
 console.log('router and i18n consumer checks passed');
 `;
@@ -130,8 +144,19 @@ const createPackedConsumer = (consumer, packageTarball, fixtureRoot) => {
   mkdirSync(dirname(packageDestination), { recursive: true });
   renameSync(join(consumerRoot, 'package'), packageDestination);
 
+  const packed = JSON.parse(
+    readFileSync(join(packageDestination, 'package.json'), 'utf8'),
+  );
   for (const dependency of peerDependencies) {
     linkPackage(nodeModulesDir, dependency, consumer.root);
+    const { version } = JSON.parse(
+      readFileSync(join(nodeModulesDir, dependency, 'package.json'), 'utf8'),
+    );
+    const range = packed.peerDependencies[dependency];
+    assert(
+      semver.satisfies(version, range),
+      `${consumer.name} uses ${dependency}@${version}, outside common's peer range ${range}`,
+    );
   }
   for (const dependency of fixtureDependencies) {
     linkPackage(nodeModulesDir, dependency, commonDir);
@@ -139,7 +164,8 @@ const createPackedConsumer = (consumer, packageTarball, fixtureRoot) => {
 
   const probePath = join(consumerRoot, 'probe.mjs');
   writeFileSync(probePath, probeSource);
-  execFileSync(process.execPath, [probePath], {
+  const locales = join(repoRoot, 'packages/i18n', consumer.locales);
+  execFileSync(process.execPath, [probePath, locales], {
     cwd: consumerRoot,
     stdio: 'inherit',
   });
