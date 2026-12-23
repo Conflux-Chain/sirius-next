@@ -1,5 +1,17 @@
 # @cfxjs/sirius-next-i18n
 
+## 0.3.7
+
+### Patch Changes
+
+- 1ad652b: Restore English plurals for Core and EVM counts and durations on i18next 26
+  while retaining the i18next 19 keys. Add the missing Simplified Chinese messages
+  for profile imports, contract details, approvals, and AA transactions.
+- 1ad652b: Require `i18next >=26.3.4 <27` in common to match Core and eSpace.
+  Consumers using i18next 19 must upgrade it when updating common.
+  Correct Simplified Chinese translations for Core and EVM and follow language
+  fallback in charts and CSV verification.
+
 ## 0.3.6
 
 ### Patch Changes
