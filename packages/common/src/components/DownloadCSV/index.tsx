@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { getTranslations } from '../../store';
+import { getDisplayLanguage } from '../../utils/i18n';
 import { Link } from '../Link';
 import { Modal } from '../Modal';
 import ReCAPTCHA from 'react-google-recaptcha';
@@ -51,7 +52,7 @@ export const DownloadCSV = ({ url: outerUrl }: { url: string }) => {
         <ReCAPTCHA
           sitekey="6Lf4-wYrAAAAAEyOeqFdmh124oUt4PjJSEVNk3NK"
           onChange={onRecaptchaChange}
-          hl={i18n.language.indexOf('en') > -1 ? 'en' : 'zh'}
+          hl={getDisplayLanguage(i18n)}
         />
       </Modal>
     </div>

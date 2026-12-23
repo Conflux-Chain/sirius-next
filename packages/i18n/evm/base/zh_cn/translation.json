@@ -16,7 +16,8 @@
     "subtitle": "私人信息，例如地址标签，交易备注等。去中心化存储，保存在浏览器本地存储中。",
     "tip": {
       "label": "地址标签",
-      "note": "交易备注用于记录您写入的信息"
+      "note": "交易备注用于记录您写入的信息",
+      "exceed": "{{type}}记录最多可保存 {{amount}} 条，请删除部分记录后重试。"
     },
     "tx": {
       "title": "交易备注",
@@ -311,6 +312,7 @@
     "similarMatch": {
       "tip1": "该合约验证机制用于识别部署在 Conflux Core Space 与 Conflux eSpace 上的相同智能合约。当两个空间的字节码一致时，已验证的合约源码可在两者之间共享，从而减少重复验证工作并提升 Conflux 生态的透明度。",
       "tip2": "如果下方合约的字节码与另一空间中已验证的合约完全一致，则在匹配确认后会自动获得相似匹配验证。",
+      "contractAddress": "合约地址：",
       "includeTestnet": "勾选以允许testnet作为Similar Match检测的来源进行验证",
       "includeMainnet": "勾选以允许mainnet作为Similar Match检测的来源进行验证",
       "errors": {
@@ -1081,6 +1083,9 @@
       "epoch": "区块高度"
     },
     "totalRecord": "共计 {{total}} 个记录",
+    "totalRecord_plural": "共计 {{total}} 个记录",
+    "totalRecord_one": "共计 {{total}} 个记录",
+    "totalRecord_other": "共计 {{total}} 个记录",
     "totalRecordWithLimit": "仅展示最新的 {{limit}} 条记录（共计 {{total}} 条记录）",
     "totalRecordWithType": "共计 {{total}} 个 {{type}}",
     "totalRecordWithLimitWithType": "仅展示最新的 {{limit}} 条 {{type}}（共计 {{total}} 条 {{type}}）",
@@ -1262,6 +1267,7 @@
             "ok": "- <1>OK</1>",
             "undex": "被去中心化交易所收录（前往<1>提交凭证</1>）",
             "dex": "被去中心化交易所收录",
+            "moonswap": "- <1 target='_blank'>Moonswap</1>",
             "uncmc": "被 <0>CoinMarketCap</0> 收录（前往<1>提交凭证</1>）",
             "cmc": "被 <0>CoinMarketCap</0> 收录",
             "remarkTitle": "附加说明：",
@@ -1345,17 +1351,29 @@
     },
     "countdown": {
       "year": "{{count}} 年",
-      "year_plural": "{{count}} years",
+      "year_plural": "{{count}} 年",
+      "year_one": "{{count}} 年",
+      "year_other": "{{count}} 年",
       "month": "{{count}} 月",
-      "month_plural": "{{count}} months",
+      "month_plural": "{{count}} 月",
+      "month_one": "{{count}} 月",
+      "month_other": "{{count}} 月",
       "day": "{{count}} 日",
-      "day_plural": "{{count}} days",
+      "day_plural": "{{count}} 日",
+      "day_one": "{{count}} 日",
+      "day_other": "{{count}} 日",
       "hour": "{{count}} 小时",
-      "hour_plural": "{{count}} hrs",
+      "hour_plural": "{{count}} 小时",
+      "hour_one": "{{count}} 小时",
+      "hour_other": "{{count}} 小时",
       "minute": "{{count}} 分钟",
-      "minute_plural": "{{count}} mins",
+      "minute_plural": "{{count}} 分钟",
+      "minute_one": "{{count}} 分钟",
+      "minute_other": "{{count}} 分钟",
       "second": "{{count}} 秒",
-      "second_plural": "{{count}} secs",
+      "second_plural": "{{count}} 秒",
+      "second_one": "{{count}} 秒",
+      "second_other": "{{count}} 秒",
       "ago": "前"
     },
     "startDate": "开始日期",
@@ -1516,7 +1534,14 @@
       "paymaster": "代付方",
       "initCode": "初始化代码",
       "transactionFee": "AA 交易费",
-      "gasUsed": "燃料限制 | 燃料用量"
+      "gasUsed": "燃料限制 | 燃料用量",
+      "key": "Nonce 键：{{key}}",
+      "aaPosition": "位置：{{num}}",
+      "callGasLimit": "调用燃料限制：{{num}}",
+      "verificationGasLimit": "验证燃料限制：{{num}}",
+      "preVerificationGas": "预验证燃料用量：{{num}}",
+      "paymasterVerificationGasLimit": "代付方验证燃料限制：{{num}}",
+      "paymasterPostOpGas": "代付方后处理燃料限制：{{num}}"
     },
     "storageLimit": "存储用量/限制",
     "storageCollateralized": "存储押金",
@@ -1566,6 +1591,9 @@
       "to": "到",
       "produced": "共生成",
       "txns": "个内部交易。",
+      "txns_plural": "个内部交易。",
+      "txns_one": "个内部交易。",
+      "txns_other": "个内部交易。",
       "tip": "“高级“功能支持显示价值为 0 的 CFX 交易，而“简单”功能仅显示价值大于 0 的 CFX 交易。"
     },
     "advancedViewTips": "高级交易追踪显示有关 CFX 传输的更多信息。",
@@ -1949,6 +1977,8 @@
     "selectAToken": "选择通证",
     "cfx": "CFX",
     "wcfx": "WCFX",
+    "swapNCFXToWCFX": "将 CFX 兑换为 WCFX",
+    "swapNWCFXToCFX": "将 WCFX 兑换为 CFX",
     "swapNCFXToNWCFX": "将 {{cfxValue}} CFX 兑换为 {{wcfxValue}} WCFX",
     "swapNWCFXToNCFX": "将 {{wcfxValue}} WCFX 兑换为 {{cfxValue}} CFX"
   },
@@ -2048,6 +2078,7 @@
     "name": "名称",
 
     "errors": {
+      "invalidAddress": "查询的地址无效。",
       "cns": "查询的 Core ID 名称未在 CNS 上注册或当前不被 Confluxscan 支持。",
       "address": "查询的地址未解析到 Core ID 名称。",
       "invalidText": "搜索的字符串内容无效。"
@@ -2086,7 +2117,7 @@
         "retiredRights": "已退休票数",
         "availableVotes": "当前可用票数",
         "currentCommitteeMember": "在任委员会成员",
-        "rightsInCommittee ": "在委员会的票数",
+        "rightsInCommittee": "在委员会的票数",
         "unlockedVotes": "已解锁票数",
         "totalIncoming": "总收益",
         "punishment": "是否被惩罚"

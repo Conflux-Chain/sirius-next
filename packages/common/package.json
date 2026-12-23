@@ -9,7 +9,7 @@
     "dist/**"
   ],
   "peerDependencies": {
-    "i18next": ">=19.3.4 <20",
+    "i18next": ">=26.3.4 <27",
     "react": ">=18.2.0 <19",
     "react-dom": ">=18.2.0 <19",
     "react-i18next": ">=11.3.4 <12",

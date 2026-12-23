@@ -43,6 +43,9 @@ importers:
       prettier:
         specifier: ^3.2.5
         version: 3.2.5
+      semver:
+        specifier: 7.8.6
+        version: 7.8.6
       tsup:
         specifier: 8.5.1
         version: 8.5.1(patch_hash=pom6zkpgyqqr6vlppabqmquale)(jiti@2.7.0)(postcss@8.5.33)(tsx@4.23.15)(typescript@5.4.3)(yaml@2.8.3)

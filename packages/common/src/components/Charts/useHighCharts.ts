@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import HighCharts from 'highcharts/highstock';
 import { useTranslation } from 'react-i18next';
+import { getDisplayLanguage } from '../../utils/i18n';
 import {
   localeData,
   tooltipData,
@@ -9,7 +10,7 @@ import {
 
 export const useHighCharts = (chart?: any) => {
   const { i18n } = useTranslation();
-  const lang = i18n.language.includes('zh') ? 'zh' : 'en';
+  const lang = getDisplayLanguage(i18n);
 
   useEffect(() => {
     HighCharts.setOptions({
