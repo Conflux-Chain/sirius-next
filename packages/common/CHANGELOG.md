@@ -1,5 +1,11 @@
 # @cfxjs/sirius-next-common
 
+## 0.11.1
+
+### Patch Changes
+
+- 95a30f0: Render JSON as formatted plain text in `viewJson` to prevent HTML injection and detach the new window from its opener.
+
 ## 0.11.0
 
 ### Minor Changes
