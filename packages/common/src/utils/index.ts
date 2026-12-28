@@ -989,16 +989,18 @@ export const getIncreasePercent = (
 };
 
 export const viewJson = async (json: object) => {
-  const jsonString = encodeURI(
-    `data:text/json;charset=utf-8,${JSON.stringify(json)}`,
-  );
-  const iframe = `<iframe width='100%' height='100%' style='border: none;' src='${jsonString}'></iframe>`;
-  const newWindow = window.open(jsonString);
-  if (newWindow) {
-    newWindow.document.open();
-    newWindow.document.write(iframe);
-    newWindow.document.close();
-  }
+  const jsonString = JSON.stringify(json, null, 2);
+  const popup = window.open('about:blank', '_blank');
+  if (!popup) return;
+
+  popup.opener = null;
+  const doc = popup.document;
+  doc.title = 'JSON';
+  const pre = doc.createElement('pre');
+  pre.style.whiteSpace = 'pre-wrap';
+  pre.style.overflowWrap = 'anywhere';
+  pre.textContent = jsonString;
+  doc.body.replaceChildren(pre);
 };
 
 type FragmentType = 'function' | 'event' | 'constructor' | 'error';

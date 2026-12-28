@@ -14,11 +14,12 @@ import {
   convertObjBigNumbersToStrings,
   formatLargeNumber,
   mergeDeep,
+  viewJson,
   formatABI,
   decodeAANonce,
   validURL,
 } from './index';
-import { test, expect, describe } from 'vitest';
+import { afterEach, describe, expect, test, vi } from 'vitest';
 
 describe('toHex', () => {
   test.each([
@@ -596,6 +597,35 @@ describe('mergeDeep', () => {
     const obj1 = { a: { x: 1 }, b: [1, 2] };
     const obj2 = { a: 1, b: { x: 1 } };
     expect(mergeDeep(obj1, obj2)).toEqual({ a: 1, b: { x: 1 } });
+  });
+});
+
+describe('viewJson', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  test('renders quotes and markup as plain JSON text in a separate window', async () => {
+    const popup = {
+      document: document.implementation.createHTMLDocument(),
+      opener: window,
+    } as Window;
+    const open = vi.spyOn(window, 'open').mockReturnValue(popup);
+    const data = { messages: ["Owner's <b>余额</b> & #1", '50%'], status: 1 };
+
+    await viewJson(data);
+
+    expect(open).toHaveBeenCalledWith('about:blank', '_blank');
+    expect(popup.opener).toBeNull();
+    const pre = popup.document.querySelector('pre');
+    expect(pre?.textContent).toBe(JSON.stringify(data, null, 2));
+    expect(pre?.childElementCount).toBe(0);
+  });
+
+  test('handles a blocked popup', async () => {
+    vi.spyOn(window, 'open').mockReturnValue(null);
+
+    await expect(viewJson({})).resolves.toBeUndefined();
   });
 });
 
