@@ -24,6 +24,8 @@
 - **导入组件和样式**　[发布入口与宿主依赖](../../../docs/ARCHITECTURE.md#发布入口与宿主依赖)介绍导入路径、
   需要由站点提供的依赖和样式加载方式。站点还需提供 `--theme-color-*` 和
   `--theme-monospace-font` CSS 变量（运行 `git grep 'var(--theme-' packages/common` 可查看完整列表）。
+- **传入合约参数**　将单行表单的原始值传给 [`formatValuesToArgs`](../src/components/ContractAbi/utils.ts)。
+  普通 `string` 参数中，`\n` 表示换行，`\\n` 表示字面量 `\n`。数组和元组按 JSON 规则解析一次。
 - **检查版本差异**　按[版本记录](../CHANGELOG.md)核对接口和依赖变化。
 - **验证改动**　运行[单元测试](#单元测试)和[站点兼容性检查](../../../docs/CROSS_REPO_CONTEXT.md#验证两个站点的兼容性)。
 
