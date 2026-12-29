@@ -10,6 +10,17 @@ interface ParsedValue {
   val: unknown;
 }
 
+function decodeStringNewlines(value: string) {
+  return value.replace(/\\+n?/g, sequence => {
+    if (!sequence.endsWith('n')) return sequence;
+
+    // Pairs escape each other. A remaining backslash escapes the n.
+    const slashCount = sequence.length - 1;
+    const prefix = '\\'.repeat(Math.floor(slashCount / 2));
+    return prefix + (slashCount % 2 === 1 ? '\n' : 'n');
+  });
+}
+
 export const formatValuesToArgs = (
   values: Record<string, unknown>,
   hasValue: boolean,
@@ -42,7 +53,9 @@ export const formatValuesToArgs = (
   // Special convert for various types before call sdk
   items.forEach(function (value, index) {
     const val = value['val'];
-    if (value['type'] === 'bool') {
+    if (value['type'] === 'string' && typeof val === 'string') {
+      value['val'] = decodeStringNewlines(val);
+    } else if (value['type'] === 'bool') {
       if (val === 'true' || val === '1') {
         value['val'] = true;
       } else if (val === 'false' || val === '0') {
