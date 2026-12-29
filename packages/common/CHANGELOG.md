@@ -1,5 +1,12 @@
 # @cfxjs/sirius-next-common
 
+## 0.12.0
+
+### Minor Changes
+
+- eff9e8d: Decode `\n` as a line break in single-line `string` arguments passed to `formatValuesToArgs`.
+  Enter `\\n` to pass a literal `\n`. Arrays and tuples follow JSON escaping rules.
+
 ## 0.11.1
 
 ### Patch Changes
